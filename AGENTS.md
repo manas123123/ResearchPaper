@@ -6,3 +6,4 @@
 - The latest six-model results in `research/PROJECT_CONTEXT.md` supersede historical tables. Keep reproduced CGV results distinct from the published paper's results.
 - Keep IEEE-style LaTeX, citation keys, labels, equations, and cross-references consistent. Inspect adjacent sections when shared notation or parameters change. Compile after manuscript edits when tooling permits and report blockers.
 - Keep the original archive at `research/archives/Graphs.zip`. Edit extracted research files under `research/assets/Graphs`; do not overwrite the archive.
+- Store manuscript figures by section under `figures/finalized/` or `figures/draft/`. Use `figures/legacy/` for inactive assets. Update manuscript paths when moving files.

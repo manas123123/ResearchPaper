@@ -19,6 +19,7 @@
 \usepackage{url}            % Typeset URLs without line-break issues
 \usepackage{tabularx}       % Tables with auto-width columns (X column type)
 \usepackage{placeins}       % \FloatBarrier  prevents floats crossing section breaks
+\usepackage{stfloats}       % Bottom placement for two-column figures
 \usepackage{soul}           % Text highlighting (\hl)  currently imported but unused
 
 % Commented-out font packages (kept for reference):
@@ -148,78 +149,81 @@ The main contributions of this work are summarized as follows:
 
 \end{itemize}
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%  SECTION II  SYSTEM MODEL AND PROPOSED ARCHITECTURE
-%  TODO (red): move architecture feature descriptions from
-%              Section IV back into this section
+%  SECTION II  SYSTEM MODEL AND PROBLEM FORMULATION
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{System Model and Proposed Architecture \textcolor{red}{and Proposed Architecture}}
-In this section, we describe the system assumptions, beamforming formulation, and architectural design framework used for vision-aided blockage prediction in V2X networks.
+\section{System Model and Problem Formulation}
 
-    %                    -
-    %  II-A  Beamforming Model
-    %  Defines the UPA geometry, channel vector, beamforming
-    %  vector, received signal, and received power equations.
-    %                    -
-    \subsection{Beamforming Model}
-    We have considered a uniform planar antenna array (UPA) with $x$, $y$, and $z$ elements along the respective spatial dimensions. The total number of antenna elements (M) at the BS is therefore given by:
-    \begin{equation}
-        M = x \times y \times z.
-    \end{equation}
+\subsection{Vehicular Communication System}
 
-    % NOTE: The paragraph below contains a duplicate sentence
-    %       ("Let h denote..." appears twice). Needs cleanup.
-    Let $\mathbf{h} \in \mathbb{C}^{M \times 1}$ denote the complex channel vector representing the propagation channel between the BS and the user, Let $\mathbf{h} \in \mathbb{C}^{M \times 1}$ denote the complex channel vector representing the propagation channel between the BS and the user, and let $\mathbf{f}_n \in \mathbb{C}^{M \times 1}$ denote the $n^{\text{th}}$ beamforming vector selected from a predefined codebook. The received signal at the user can then be expressed as \cite{8387508}:
-     the $n^{\text{th}}$ beamforming vector selected from a predefined codebook, the received signal at the user can then be expressed as \cite{8387508}:
-    \begin{equation}
-        y = \mathbf{h}^H \mathbf{f}_n + n_x,
-    \end{equation}
-    where $n_x$ denotes additive white Gaussian noise (AWGN), and $(\cdot)^H$ denotes the Hermitian transpose. The corresponding received power is given by:
-    \begin{equation}
-        P = |y|^2.
-    \end{equation}
+We consider a vision-aided millimeter-wave (mmWave) vehicular communication system in which roadside base stations (BSs) communicate with moving vehicular users through directional wireless links. Each BS is equipped with an antenna array for wireless communication and RGB cameras for environmental sensing.
 
-    %                    -
-    %  II-B  Array Response Vector
-    %  ULA steering vector definition used in beamforming.
-    %                    -
-    \subsection{Array Response Vector}
-    For a uniform linear array (ULA), the array response (or steering) vector $\mathbf{a}(\psi)$ corresponding to an angle of arrival or departure $\psi$ (azimuth or elevation) is defined as \cite{8387508}:
-    \begin{equation}
-        \mathbf{a}(\psi) = \frac{1}{\sqrt{M}}
-        \begin{bmatrix}
-            1, & e^{jkd\sin(\psi)}, & \ldots, & e^{jkd(M-1)\sin(\psi)}
-        \end{bmatrix}^T,
-    \end{equation}
-    where,
-    %\begin{itemize}
-    $k = \frac{2\pi}{\lambda}$ is the wavenumber, $d = \frac{\lambda}{2}$ is the antenna element spacing, and $\lambda$ is the carrier wavelength.
-    %\end{itemize}
+In dynamic vehicular environments, surrounding vehicles and physical obstacles may obstruct the direct propagation path between a BS and a user, resulting in transitions between line-of-sight (LoS) and non-line-of-sight (NLoS) conditions~\cite{8950099}. The susceptibility of mmWave communication to such obstructions motivates the use of environmental observations for proactive blockage prediction.
 
-    %                    -
-    %  II-C  Beam Selection
-    %  Argmax rule for selecting the optimal beamforming vector.
-    %                    -
-    \subsection{Beam Selection}
-    The optimal beamforming vector is selected from the predefined codebook as the one that yields the maximum received power \cite{9128408, 8642794}:
-    \begin{equation}
-        \mathbf{f}_{\text{opt}} = \arg\max_{\mathbf{f}_n} |\mathbf{h}^H \mathbf{f}_n|^2.
-    \end{equation}
-    This ensures that the selected beam aligns closely with the dominant direction of the propagation channel, thereby enhancing signal strength and overall system performance.
+The considered environment is represented by the ASU Downtown 1 (ASUDT1) scenario of the Vision-Aided Wireless Communications (ViWi) dataset framework~\cite{9128579,remcom2025}. The scenario comprises two roadside BSs operating at 28 GHz, located at coordinates $(80,14,4.5)$ m and $(160,-14,4.5)$ m, respectively. Each BS is equipped with three differently oriented RGB cameras, with fields of view of $75^\circ$, $110^\circ$, and $75^\circ$. The cameras provide overlapping visual coverage of the vehicular environment, with cameras 3 and 4 observing a common street segment~\cite{viwiScenarios}.
 
-    %                    -
-    %  II-D  Beam-Angle Mapping
-    %  Maps each codebook index to its spatial angles (az/el).
-    %  Used later for user-group formation in dataset processing.
-    %                    -
-    \subsection{Beam-Angle Mapping}
-    During the beamforming process, the azimuth and elevation angles corresponding to each beam in the codebook are also stored. Each beam index $n$ is mapped to:
-    \begin{itemize}
-        \item a beamforming vector $\mathbf{f}_n$ in predefined codebook,
-        \item an azimuth angle $\psi_{\text{az},n}$ in the AzimuthAngle array, and
-        \item an elevation angle $\psi_{\text{el},n}$ in the ElevationAngle array.
-    \end{itemize}
-    This mapping allows the system to identify not only the best beam index but also the associated spatial direction (azimuth and elevation) of the optimal beam.
+Fig.~\ref{fig:system_model} illustrates the considered vehicular communication environment, including the base station locations, camera coverage, and surrounding roadway infrastructure. Further details of the simulation environment and dataset configuration are provided in Section~III.
 
+\begin{figure*}[!b]
+    \centering
+    \includegraphics[width=\textwidth]{figures/draft/section-02-system-model/viwi_asudt1.jpg}
+    \caption{Top and perspective views of the ViWi ASUDT1 vehicular communication environment, illustrating the base station locations, camera fields of view, roadway infrastructure, and surrounding vehicles. Reproduced from the official ViWi dataset documentation~\cite{viwiScenarios}.}
+    \label{fig:system_model}
+\end{figure*}
+
+\subsection{Multimodal System Observations}
+
+The considered system utilizes two complementary information modalities to characterize the communication environment: wireless and visual observations~\cite{9128408}.
+
+Wireless observations consist of beamforming information obtained from the wireless channel associated with each user--BS link. The beamforming vectors are selected from a predefined codebook and provide information about the directional characteristics of the link. Visual observations consist of synchronized RGB images that capture the surrounding vehicles, obstacles, and environmental context.
+
+Let $\mathbf{x}_t$ represent a multimodal observation at timestep $t$, expressed as
+
+\begin{equation}
+\mathbf{x}_t=(\mathbf{I}_t,\mathbf{f}_t),
+\end{equation}
+
+where $\mathbf{I}_t$ denotes the RGB image and $\mathbf{f}_t$ denotes the corresponding beamforming input.
+
+The communication link condition at timestep $t$ is represented by a binary variable
+
+\begin{equation}
+y_t=
+\begin{cases}
+0, & \text{LoS condition},\\
+1, & \text{NLoS condition}.
+\end{cases}
+\end{equation}
+
+As illustrated in Fig.~\ref{fig:multimodal_observation}, wireless and visual observations provide complementary representations of the same communication environment. Their synchronized acquisition enables the temporal evolution of the link condition to be modeled using both modalities.
+
+\begin{figure}[!t]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/draft/section-02-system-model/multimodal_observation.pdf}
+    \caption{Complementary visual and wireless observations representing the vehicular communication environment at a given timestep.}
+    \label{fig:multimodal_observation}
+\end{figure}
+
+\subsection{Blockage Prediction Problem}
+
+The objective of the considered system is to predict future blockage conditions using historical multimodal observations.
+
+Let $\mathbf{X}_t$ denote a sequence of $p$ synchronized observations ending at timestep $t$. Given this sequence, the prediction problem is formulated as estimating the probability that the communication link experiences at least one NLoS condition within the subsequent $f$ timesteps:
+
+\begin{equation}
+\hat{b}_t=
+\Pr_{\theta}\left(
+\max_{1\leq k\leq f}y_{t+k}=1
+\mid \mathbf{X}_t
+\right),
+\end{equation}
+
+where $\theta$ represents the parameters of the prediction model, $p$ denotes the historical observation length, and $f$ denotes the future prediction horizon.
+
+Unlike instantaneous blockage detection, this formulation enables the anticipation of future blockage conditions using only observations available at the time of prediction. Such predictions can support proactive communication decisions, including beam switching and base station handover~\cite{9512383}. The execution of these mitigation strategies is outside the scope of this work.
+
+The construction of the multimodal observation sequences and corresponding ground-truth labels is presented in Section~III, while the proposed prediction framework is described in Section~IV.
+
+\FloatBarrier
 
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %  SECTION III  DATASET CONSTRUCTION AND PREPROCESSING
@@ -253,7 +257,7 @@ This section describes the overall dataset construction and preprocessing pipeli
     Fig.~\ref{fig:dataset_pipeline} illustrates the overall dataset construction and preprocessing pipeline, including multimodal data extraction, beamforming, user selection, spatial grouping, temporal sample construction, and training-set balancing.
     \begin{figure}[!t]
         \centering
-        \includegraphics[width=\columnwidth]{figures/01_dataset_pipeline.pdf}
+        \includegraphics[width=\columnwidth]{figures/finalized/section-03-dataset/01_dataset_pipeline.pdf}
         \caption{Overall dataset construction and preprocessing pipeline, from synchronized ViWi data extraction to temporal sample construction, dataset splitting, and training-set balancing.}
         \label{fig:dataset_pipeline}
     \end{figure}
@@ -342,7 +346,7 @@ This section describes the overall dataset construction and preprocessing pipeli
     Fig.~\ref{fig:user_grouping} uses neighboring angular sectors to illustrate the grouping of users with similar beam directions relative to the base station.
     \begin{figure}[!t]
         \centering
-        \includegraphics[width=\columnwidth]{figures/03_spatial_user_grouping.pdf}
+        \includegraphics[width=\columnwidth]{figures/finalized/section-03-dataset/03_spatial_user_grouping.pdf}
         \caption{Illustration of spatial user grouping based on beam-angle mapping and neighboring angular sectors.}
         \label{fig:user_grouping}
     \end{figure}
@@ -375,7 +379,7 @@ This section describes the overall dataset construction and preprocessing pipeli
     Fig.~\ref{fig:temporal_sequence} illustrates the construction of an individual dataset sample. The eight historical observations form the multimodal input sequence, while the three subsequent blockage states are aggregated into a single binary ground-truth label.
     \begin{figure}[!t]
         \centering
-        \includegraphics[width=\columnwidth]{figures/02_temporal_label_construction.pdf}
+        \includegraphics[width=\columnwidth]{figures/finalized/section-03-dataset/02_temporal_label_construction.pdf}
         \caption{Temporal sample construction using eight synchronized historical observations and a single binary target derived from three future blockage states.}
         \label{fig:temporal_sequence}
     \end{figure}
@@ -447,7 +451,7 @@ This section presents the proposed multimodal framework for proactive blockage p
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\columnwidth]{figures/01_overall_framework.pdf}
+    \includegraphics[width=\columnwidth]{figures/finalized/section-04-framework/01_overall_framework.pdf}
     \caption{Overall architecture of the proposed LWM-Swin-GRU framework, illustrating parallel visual and wireless feature extraction, multimodal feature fusion, temporal modeling, and blockage probability prediction.}
     \label{fig:architecture}
 \end{figure}
@@ -463,7 +467,7 @@ The proposed framework formulates blockage prediction as a binary classification
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\columnwidth]{figures/02_lwm_branch.pdf}
+    \includegraphics[width=\columnwidth]{figures/finalized/section-04-framework/02_lwm_branch.pdf}
     \caption{Wireless feature extraction using the pretrained Large Wireless Model, transforming selected beamforming vectors into 256-dimensional wireless representations.}
     \label{fig:lwm_architecture}
 \end{figure}
@@ -485,7 +489,7 @@ where $\mathbf{Q}$, $\mathbf{K}$, and $\mathbf{V}$ are the query, key, and value
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\columnwidth]{figures/03_swin_branch.pdf}
+    \includegraphics[width=\columnwidth]{figures/finalized/section-04-framework/03_swin_branch.pdf}
     \caption{Hierarchical visual feature extraction using the Swin Transformer, illustrating patch embedding, successive feature extraction stages, feature projection, and regular and shifted-window attention.}
     \label{fig:swin_architecture}
 \end{figure}
@@ -510,7 +514,7 @@ where $\mathrm{LN}$ denotes layer normalization and $\mathrm{MLP}$ denotes the t
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\columnwidth]{figures/04_fusion_gru.pdf}
+    \includegraphics[width=\columnwidth]{figures/finalized/section-04-framework/04_fusion_gru.pdf}
     \caption{Multimodal feature fusion and temporal prediction using a two-layer unidirectional GRU, with the final hidden state used to estimate the blockage probability.}
     \label{fig:gru_architecture}
 \end{figure}
@@ -783,11 +787,11 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
     % \normalise
 
     %   Figure 3: Swin layer flow diagram  
-    % Image file: "swin_layers.png"
+    % Image file: "figures/draft/section-05-experimental-evaluation/swin_layers.png"
     % TODO (red): figure size too small  increase before final submission
     \begin{figure}[t]
         \centering
-        \includegraphics[width=\columnwidth]{swin_layers.png}
+        \includegraphics[width=\columnwidth]{figures/draft/section-05-experimental-evaluation/swin_layers.png}
         \caption{Swin Transformer layer flow showing hierarchical feature extraction with patch merging and windowed self-attention mechanisms \cite{9710580}.}
         \label{fig:swin_layers}
     \end{figure}
@@ -799,7 +803,7 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
     %   Baseline ViT-CNN-GRU architecture figure (relocated from former Section IV)  
     \begin{figure}[t]
         \centering
-        \includegraphics[width=\columnwidth]{VIT_CNN_GRU.png}
+        \includegraphics[width=\columnwidth]{figures/draft/section-05-experimental-evaluation/VIT_CNN_GRU.png}
         \caption{Baseline architecture combining ViT, CNN, and GRU for blockage prediction in V2X networks \cite{10680020}.}
         \label{fig:vit_cnn_gru}
     \end{figure}
@@ -818,7 +822,7 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
 
     %   Figure 4: Baseline training curves (accuracy + loss)  
     % Two sub-figures side-by-side using subfigure environment.
-    % Image files: "Accuracy.png", "Loss.png"
+    % Image files: "figures/draft/section-05-experimental-evaluation/Accuracy.png", "figures/draft/section-05-experimental-evaluation/Loss.png"
     \begin{figure}[t]
         \centering
         \setlength{\abovecaptionskip}{2pt}
@@ -826,14 +830,14 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
 
         \begin{subfigure}{0.48\columnwidth}
             \centering
-            \includegraphics[width=\linewidth]{Accuracy.png}
+            \includegraphics[width=\linewidth]{figures/draft/section-05-experimental-evaluation/Accuracy.png}
             \caption{Training and validation accuracy.}
             \label{fig:baseline_accuracy}
         \end{subfigure}
         \hfill
         \begin{subfigure}{0.48\columnwidth}
             \centering
-            \includegraphics[width=\linewidth]{Loss.png}
+            \includegraphics[width=\linewidth]{figures/draft/section-05-experimental-evaluation/Loss.png}
             \caption{Training and validation loss.}
             \label{fig:baseline_loss}
         \end{subfigure}
@@ -855,13 +859,13 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
 
     %   Figure 5: Proposed model training curves  
     % Stacked vertically (full column width each sub-figure).
-    % Image files: "our_accuracy.png", "our_loss.png"
+    % Image files: "figures/draft/section-05-experimental-evaluation/our_accuracy.png", "figures/draft/section-05-experimental-evaluation/our_loss.png"
     \begin{figure}[t]
         \centering
 
         \begin{subfigure}[b]{\columnwidth}
             \centering
-            \includegraphics[width=0.9\linewidth]{our_accuracy.png}
+            \includegraphics[width=0.9\linewidth]{figures/draft/section-05-experimental-evaluation/our_accuracy.png}
             \caption{Training and validation accuracy.}
             \label{fig:our_acc}
         \end{subfigure}
@@ -870,7 +874,7 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
 
         \begin{subfigure}[b]{\columnwidth}
             \centering
-            \includegraphics[width=0.9\linewidth]{our_loss.png}
+            \includegraphics[width=0.9\linewidth]{figures/draft/section-05-experimental-evaluation/our_loss.png}
             \caption{Training and validation loss.}
             \label{fig:our_loss}
         \end{subfigure}
@@ -918,11 +922,11 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
     \end{table}
 
     %   Figure 6: Confusion matrix at best epoch  
-    % Image file: "BestCM (1).png"
+    % Image file: "figures/draft/section-05-experimental-evaluation/BestCM (1).png"
     % \FloatBarrier forces the figure to appear before next section.
     \begin{figure}[t]
         \centering
-        \includegraphics[width=\columnwidth]{BestCM (1).png}
+        \includegraphics[width=\columnwidth]{figures/draft/section-05-experimental-evaluation/BestCM (1).png}
         \caption{Confusion matrix of the proposed model at the best-performing epoch (Epoch 22).}
         \label{fig:confusion_matrix}
     \end{figure}
@@ -979,7 +983,7 @@ This paper has presented a comprehensive investigation into advanced deep learni
 % % Loss train
 % \begin{figure}[t]
 % \centering
-% \includegraphics[width=\columnwidth]{Loss_training.jpg}
+% \includegraphics[width=\columnwidth]{figures/legacy/Loss_training.jpg}
 % \caption{Training Loss}
 % \label{fig:confusion_matrix}
 % \end{figure}
@@ -988,7 +992,7 @@ This paper has presented a comprehensive investigation into advanced deep learni
 % % Loss val
 % \begin{figure}[t]
 % \centering
-% \includegraphics[width=\columnwidth]{Validation_loss.jpg}
+% \includegraphics[width=\columnwidth]{figures/legacy/Validation_loss.jpg}
 % \caption{validation Loss}
 % \label{fig:confusion_matrix}
 % \end{figure}
