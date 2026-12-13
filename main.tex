@@ -226,7 +226,7 @@ In this section, we describe the system assumptions, beamforming formulation, an
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Dataset Construction and Preprocessing}
 
-This section describes the overall dataset construction and preprocessing pipeline used in this work. Starting from the ViWi ASUDT1 scenario, raw multimodal data consisting of beamforming vectors and synchronized RGB images is extracted and transformed into structured inputs suitable for vision-aided blockage prediction.
+This section describes the overall dataset construction and preprocessing pipeline used in this work. Synchronized RGB images and wireless channel data from the ViWi ASUDT1 scenario are processed to construct multimodal inputs for vision-aided blockage prediction.
 
     %                    -
     %  III-A  Environment Setup
@@ -238,9 +238,9 @@ This section describes the overall dataset construction and preprocessing pipeli
 
     The environment contains two roadside base stations operating at 28 GHz and positioned approximately 80 m apart on opposite sides of the street. Each base station is equipped with a mmWave antenna array and three RGB cameras, resulting in a total of six cameras deployed throughout the scenario. The cameras provide overlapping fields of view and capture the road scene from multiple perspectives, enabling continuous monitoring of vehicle movements and potential blockage sources.
 
-    A total of 60 vehicles, including cars, buses, and trucks, move along four traffic lanes with varying speeds and trajectories. Each vehicle is equipped with a mmWave receiver, while larger vehicles naturally serve as dynamic blockage sources, creating realistic variations in channel conditions and blockage patterns typical of V2X environments.
+    Up to 60 vehicles, including cars, buses, and trucks, move along four traffic lanes with varying speeds and trajectories. Each vehicle is equipped with a mmWave receiver, while larger vehicles naturally serve as dynamic blockage sources, creating realistic variations in channel conditions and blockage patterns typical of V2X environments.
 
-    The ViWi framework provides synchronized visual and wireless data, including RGB images captured by the cameras and corresponding beamforming vectors, enabling vision-aided blockage prediction in a realistic vehicular communication setting.
+    The ViWi framework provides synchronized RGB images and corresponding mmWave channel data. The beamforming vectors used in this work are obtained from the channel data during dataset construction.
 
     %                    -
     %  III-B  Dataset Construction Pipeline
@@ -250,7 +250,7 @@ This section describes the overall dataset construction and preprocessing pipeli
     %                    -
     \subsection{Dataset Construction Pipeline}
 
-    The dataset construction process begins with the ASUDT1 scenario from the ViWi dataset, which provides synchronized RGB images and beamforming vectors. For each scene, camera images and corresponding beamforming vectors are extracted and aligned for processing.
+    For each scene, camera images and corresponding wireless channel data are extracted and aligned for processing.
 
     Beamforming is performed using predefined DFT-based codebooks constructed according to the antenna configuration of the base stations. The codebook follows a structured DFT formulation that provides approximately orthogonal beam directions and uniform spatial coverage. This enables efficient exploration of the angular domain for each user--base station pair. The specific codebook generation parameters are summarized in Table~\ref{tab:codebook}.
 
@@ -279,7 +279,7 @@ This section describes the overall dataset construction and preprocessing pipeli
     \begin{equation}
         y = \mathbf{h}^{H}\mathbf{f}_n + n_x,
     \end{equation}
-    with corresponding received power
+    where $n_x$ is additive noise. The corresponding noiseless received power is
     \begin{equation}
         P = |\mathbf{h}^{H}\mathbf{f}_n|^2.
     \end{equation}
@@ -288,7 +288,7 @@ This section describes the overall dataset construction and preprocessing pipeli
         \mathbf{f}_{\text{opt}} = \arg\max_{\mathbf{f}_n} |\mathbf{h}^{H}\mathbf{f}_n|^2.
     \end{equation}
 
-    For each user--base station pair, the optimal beamforming vector is selected using the DFT codebook. To reduce computational complexity, only the ten users closest to each base station are retained. Their beamforming vectors are paired with synchronized RGB images and the corresponding LoS/NLoS labels to form the final multimodal dataset used for training. The key dataset generation parameters are summarized in Table~\ref{tab:dataset}.
+    For each user--base station pair, the optimal beamforming vector is selected using the DFT codebook. To reduce computational complexity, only the ten users closest to each base station are retained. Their beamforming vectors are paired with synchronized RGB images and corresponding LoS/NLoS states for subsequent sample construction. The key dataset generation parameters are summarized in Table~\ref{tab:dataset}.
 
     %   Table II: Dataset Generation Parameters  
     \begin{table}[h]
@@ -304,14 +304,14 @@ This section describes the overall dataset construction and preprocessing pipeli
             Bandwidth & 200 MHz \\
             OFDM subcarriers & 512 \\
             Base stations & 2 \\
-            Users per scene & 60 \\
+            Maximum users per scene & 60 \\
             Selected users & Closest 10 \\
             Scenes & 1000 \\
             Sequence length (input) & 8 \\
-            Sequence length (output) & 3 \\
+            Prediction horizon & 3 timesteps \\
             Samples & 8000 \\
-            Split ratio & 80:10:10 \\
-            Class balancing & Yes \\
+            Temporal split ratio & 80:10:10 \\
+            Class balancing & Training only \\
             \hline
         \end{tabular}
     \end{table}
@@ -336,29 +336,33 @@ This section describes the overall dataset construction and preprocessing pipeli
     %   Sub-step 2: Sliding-window temporal sequences  
     \subsubsection{Temporal Sequence Construction}
 
-    To capture temporal dynamics, a sliding-window approach is used. For a given target user at time step $t$, the input sequence $\mathbf{X}_t$ consists of the previous $p$ time steps:
+    To capture temporal dynamics, a sliding-window approach is used. For a given target user at time step $t$, the input sequence $\mathbf{X}_t$ contains the $p$ synchronized historical observations ending at $t$,
 
     \begin{equation}
-        \mathbf{X}_t = \{x_{t-p+1}, x_{t-p+2}, \ldots, x_t\}
+        \mathbf{X}_t = (x_{t-p+1}, \ldots, x_t), \quad p=8.
     \end{equation}
 
-    where $p=8$ represents the input window length, and each $x_i$ contains the synchronized image and beamforming vector at time $i$.
+    Each $x_i$ contains the synchronized RGB image and beamforming vector at time $i$.
 
-    The prediction target $\mathbf{Y}_t$ comprises the future $f$ time steps:
+    During dataset construction, the ground-truth blockage states over the next $f$ timesteps are collected as
 
     \begin{equation}
-        \mathbf{Y}_t = \{y_{t+1}, y_{t+2}, \ldots, y_{t+f}\}
+        \mathbf{Y}_t = (y_{t+1}, \ldots, y_{t+f}), \quad f=3,
     \end{equation}
 
-    where $f=3$ is the prediction horizon, and each $y_j \in \{0,1\}$ represents the blockage state (0=LoS, 1=NLoS).
+    where each $y_j \in \{0,1\}$ represents the blockage state ($0$ for LoS and $1$ for NLoS). These states are used solely to construct one binary ground-truth label for each input sequence before training,
+    \begin{equation}
+        b_t = \max_{1 \leq k \leq f} y_{t+k}.
+    \end{equation}
+    The label is $1$ if any of the three future timesteps is NLoS and $0$ if all three are LoS.
 
-    The model learns a mapping function $\mathcal{F}$:
+    The model directly predicts the probability of this event from $\mathbf{X}_t$,
 
     \begin{equation}
-        \hat{\mathbf{Y}}_t = \mathcal{F}(\mathbf{X}_t; \theta)
+        \hat{b}_t = \mathcal{F}_{\theta}(\mathbf{X}_t),
     \end{equation}
 
-    where $\theta$ represents the trainable parameters of the neural network. This formulation enables the model to learn motion patterns, environmental changes, and blockage evolution over time.
+    where $\theta$ represents the trainable parameters of the neural network. The final binary decision is obtained by applying the classification threshold described in Section~IV.
 
     %                    -
     %  III-D  Dataset Balancing
@@ -367,7 +371,7 @@ This section describes the overall dataset construction and preprocessing pipeli
     %                    -
     \subsection{Dataset Balancing}
 
-    The dataset is split into training, validation, and testing sets using an 80:10:10 ratio. Before balancing, a noticeable class imbalance exists in the training set, with LoS samples comprising 68.74\% and NLoS samples only 31.26\%, as shown in Table~\ref{tab:before}.
+    The dataset is split temporally into training, validation, and testing sets using an 80:10:10 ratio. Before balancing, the reported training class distribution is 68.74\% LoS and 31.26\% NLoS, as shown in Table~\ref{tab:before}.
 
     %   Table III: Class distribution BEFORE balancing  
     \begin{table}[h]
@@ -385,7 +389,7 @@ This section describes the overall dataset construction and preprocessing pipeli
         \end{tabular}
     \end{table}
 
-    To address this imbalance, we employed \textbf{stratified random sampling}. Training data was categorized into four strata based on blockage severity (0--3 blocked time steps), then sampled at controlled proportions (50\%, 3\%, 3\%, and 44\%). As shown in Table~\ref{tab:after}, this yielded a near-balanced training set (51.12\% LoS, 48.89\% NLoS). Validation and testing sets remain unchanged for unbiased evaluation.
+    To address this imbalance, we applied \textbf{stratified random sampling} exclusively to the training set. The four sampling strata correspond to zero, one, two, and three blocked future timesteps, with sampling proportions of 50\%, 3\%, 3\%, and 44\%, respectively. The zero-blockage stratum corresponds to binary label $0$, and the other three strata correspond to label $1$. Table~\ref{tab:after} reports the post-balancing training class distribution of 53.12\% LoS and 46.88\% NLoS. The validation and testing sets remain unchanged.
 
     %   Table IV: Class distribution AFTER balancing  
     \begin{table}[h]
@@ -396,15 +400,12 @@ This section describes the overall dataset construction and preprocessing pipeli
             \hline
             \textbf{Split} & \textbf{LoS} & \textbf{NLoS} \\
             \hline
-            Training   & 51.12\% & 48.88\% \\
-            Validation & 66.05\% & 33.95\% \\
+            Training   & 53.12\% & 46.88\% \\
+            Validation & 66.04\% & 33.96\% \\
             Testing    & 65.44\% & 34.56\% \\
             \hline
         \end{tabular}
     \end{table}
-
-    This approach improves minority class learning while preserving diverse blockage patterns during training.
-
 
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %  SECTION IV  PROPOSED LWM-SWIN-GRU FRAMEWORK

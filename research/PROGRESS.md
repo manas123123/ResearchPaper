@@ -7,7 +7,7 @@ Updated 2026-12-12. Status reflects the user's brief and the inspected `main.tex
 | Abstract | Rewritten in `main.tex`; awaiting final review | Review wording and clarify the “inference execution time” label against the reported “production time” measurement. |
 | I. Introduction | Rewritten with Background and Motivation, Related Work, and Contributions; awaiting final review | Review without unnecessary structural changes. |
 | II. System Model | Existing text is stale placeholder material | Write approved communication, channel, codebook, and blockage formulation after technical checks. |
-| III. Dataset Construction and Preprocessing | Draft present; corrections needed | Reconcile class distributions, target equation, sample construction, splitting, and beam-selection details. |
+| III. Dataset Construction and Preprocessing | Approved revisions implemented | Verify the basis of the reported class distributions, the sample count and temporal split implementation, and the beam selection details. |
 | IV. Proposed LWM-Swin-GRU Framework | Draft present; corrections needed | Reconcile parameters/loss, notation, claims, equations, and insert vetted figures into four placeholders. |
 | V. Experimental Setup | Current Section V mixes setup with obsolete results | Rewrite when approved and supported by verified training settings. |
 | VI. Results and Discussion | Current Section VI is “Numerical Analysis” with stale claims; results also appear in Section V | Rewrite using the latest reported values and properly classified evidence. |
