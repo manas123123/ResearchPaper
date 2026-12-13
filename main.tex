@@ -337,9 +337,9 @@ This section describes the overall dataset construction and preprocessing pipeli
     %   Sub-step 1: Spatial grouping of users  
     \subsubsection{User Group Formation}
 
-    Users experiencing similar spatial directions relative to a base station are grouped based on beam angular characteristics. Concretely, beam indices are mapped to angular sectors, and neighboring sectors are merged to define a local spatial neighborhood around each target user. This grouping allows the model to capture spatially correlated blockage patterns among users sharing similar propagation environments.
+    Users experiencing similar spatial directions relative to a base station are grouped based on beam angular characteristics. In the dataset builder, users at the same base station are ranked by their absolute beam azimuth difference from the target user in the first frame. Up to ten users are kept in the same order throughout the window to assemble the beamforming inputs. This grouping allows the model to capture spatially correlated blockage patterns among users sharing similar propagation environments.
 
-    Fig.~\ref{fig:user_grouping} illustrates the spatial grouping process, in which neighboring angular sectors are merged to identify users sharing similar beam directions relative to the base station. The diagram is a conceptual illustration.
+    Fig.~\ref{fig:user_grouping} uses neighboring angular sectors to illustrate the grouping of users with similar beam directions relative to the base station.
     \begin{figure}[!t]
         \centering
         \includegraphics[width=\columnwidth]{figures/03_spatial_user_grouping.pdf}
@@ -395,7 +395,7 @@ This section describes the overall dataset construction and preprocessing pipeli
     %                    -
     \subsection{Dataset Balancing}
 
-    The dataset is split temporally into training, validation, and testing sets using an 80:10:10 ratio. Before balancing, the reported training class distribution is 68.74\% LoS and 31.26\% NLoS, as shown in Table~\ref{tab:before}.
+    The dataset is split temporally into training, validation, and testing sets using an 80:10:10 ratio. Before balancing, the reported training distribution is 68.74\% no blockage ($b_t=0$) and 31.26\% blockage ($b_t=1$), as shown in Table~\ref{tab:before}.
 
     %   Table III: Class distribution BEFORE balancing  
     \begin{table}[h]
@@ -404,7 +404,7 @@ This section describes the overall dataset construction and preprocessing pipeli
         \label{tab:before}
         \begin{tabular}{|c|c|c|}
             \hline
-            \textbf{Split} & \textbf{LoS} & \textbf{NLoS} \\
+            \textbf{Split} & \textbf{No blockage} ($b_t=0$) & \textbf{Blockage} ($b_t=1$) \\
             \hline
             Training   & 68.74\% & 31.26\% \\
             Validation & 66.04\% & 33.96\% \\
@@ -413,7 +413,7 @@ This section describes the overall dataset construction and preprocessing pipeli
         \end{tabular}
     \end{table}
 
-    To address this imbalance, we applied \textbf{stratified random sampling} exclusively to the training set. The four sampling strata correspond to zero, one, two, and three blocked future timesteps, with sampling proportions of 50\%, 3\%, 3\%, and 44\%, respectively. The zero-blockage stratum corresponds to binary label $0$, and the other three strata correspond to label $1$. Table~\ref{tab:after} reports the post-balancing training class distribution of 53.12\% LoS and 46.88\% NLoS. The validation and testing sets remain unchanged.
+    To address this imbalance, we applied \textbf{stratified random sampling} exclusively to the training set. The four sampling strata correspond to zero, one, two, and three blocked future timesteps, with sampling proportions of 50\%, 3\%, 3\%, and 44\%, respectively. The zero-blockage stratum corresponds to $b_t=0$, and the other three strata correspond to $b_t=1$. Table~\ref{tab:after} reports the post-balancing training distribution of 53.12\% no blockage and 46.88\% blockage. The validation and testing sets remain unchanged.
 
     %   Table IV: Class distribution AFTER balancing  
     \begin{table}[h]
@@ -422,7 +422,7 @@ This section describes the overall dataset construction and preprocessing pipeli
         \label{tab:after}
         \begin{tabular}{|c|c|c|}
             \hline
-            \textbf{Split} & \textbf{LoS} & \textbf{NLoS} \\
+            \textbf{Split} & \textbf{No blockage} ($b_t=0$) & \textbf{Blockage} ($b_t=1$) \\
             \hline
             Training   & 53.12\% & 46.88\% \\
             Validation & 66.04\% & 33.96\% \\
@@ -452,7 +452,7 @@ This section presents the proposed multimodal framework for proactive blockage p
     \label{fig:architecture}
 \end{figure}
 
-The proposed framework formulates blockage prediction as a binary classification problem. As described in Section~III, dataset preprocessing assigns the aggregated binary ground-truth label $b_t$, which indicates whether any of the next $f=3$ timesteps is blocked (NLoS). As shown in Figure~\ref{fig:architecture}, each of the $p=8$ historical timesteps carries two synchronized inputs, an RGB camera image and a beamforming vector. The Swin and LWM encoders produce $512$-dimensional visual and $256$-dimensional wireless features, respectively (Sections~\ref{subsec:swin} and~\ref{subsec:lwm}). The resulting descriptors are concatenated and the 8-step sequence is summarized by a two-layer GRU, whose final state drives a sigmoid head that emits the predicted blockage probability $\hat{b}_t$ (Section~\ref{subsec:fusion_gru}). Table~\ref{tab:model_params} consolidates the parameters of every component.
+The proposed framework formulates blockage prediction as a binary classification problem. As described in Section~III, dataset preprocessing assigns the aggregated binary ground-truth label $b_t$, which indicates whether any of the next $f=3$ timesteps is blocked (NLoS). As shown in Fig.~\ref{fig:architecture}, each of the $p=8$ historical timesteps carries two synchronized inputs, an RGB camera image and a beamforming vector. The Swin and LWM encoders produce $512$-dimensional visual and $256$-dimensional wireless features, respectively (Sections~\ref{subsec:swin} and~\ref{subsec:lwm}). The resulting descriptors are concatenated and the 8-step sequence is summarized by a two-layer GRU, whose final state drives a sigmoid head that emits the predicted blockage probability $\hat{b}_t$ (Section~\ref{subsec:fusion_gru}). Table~\ref{tab:model_params} consolidates the parameters of every component.
 
 %                    -
 %  IV-B  LWM Branch
@@ -470,7 +470,7 @@ The proposed framework formulates blockage prediction as a binary classification
 
 The wireless branch encodes the beamforming vector into a structured wireless representation using a Large Wireless Model (LWM)~\cite{alikhani2024largewirelessmodellwm}, a transformer-based foundation model for wireless channels. Originally, LWM was pretrained on large-scale DeepMIMO channel datasets using Masked Channel Modeling (MCM), in which a fraction of channel elements is masked and reconstructed so that the model learns the joint spatial (antenna) and frequency (subcarrier) structure of the wireless channel. In our framework, the pretrained LWM encoder is adapted to process the selected beamforming vectors, providing wireless features that complement the camera features for multimodal blockage prediction.
 
-In our implementation, the selected beamforming vectors are provided as the wireless input to the LWM encoder. As shown in Fig.~\ref{fig:lwm_architecture}, these vectors are tokenized, embedded, and processed by a multi-head self-attention transformer. The core attention operation is given by
+In our implementation, the stored beamforming features at each timestep are converted to floating-point tensors, flattened, and reshaped into a grid. The grid is divided into patches that are flattened into tokens for embedding and processing by the multi-head self-attention transformer, as shown in Fig.~\ref{fig:lwm_architecture}. The core attention operation is given by
 \begin{equation}
     \mathrm{Attention}(\mathbf{Q},\mathbf{K},\mathbf{V}) = \mathrm{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\!\top}}{\sqrt{d_k}}\right)\mathbf{V},
 \end{equation}
