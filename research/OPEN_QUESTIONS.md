@@ -22,7 +22,7 @@ Updated 2026-12-12. These items require a source, implementation check, or user 
 10. **LWM implementation:** Verify how complex beamforming vectors are tokenized and pooled, and which pretrained checkpoint was used. Section IV intentionally omits encoder depth and element length. The archived values are unverified if mentioned elsewhere.
 11. **Conflicting architecture:** Section IV specifies 256 wireless + 512 visual = 768 fusion, a unidirectional GRU with two layers and hidden size 192, and one event probability. Stale Section V describes 512 + 512 = 1024, three GRU layers with hidden size 256, and an ambiguous two-class head. Stale text also gives Swin stage 3 five blocks, versus six in Section IV. Verify and reconcile these in the Section V review.
 12. **Dropout, loss, and training settings:** Section IV documents 0.25 dropout for fusion and the GRU and reserves the loss for Section V. Stale Section V lists 0.6 dropout and Focal Loss with conflicting gamma values of 2.0 and 2.5. `assets/Graphs/Paper/4_Section_IV_Complete.md` uses Focal Loss gamma 3.0 plus label smoothing, and `assets/Graphs/Tables.md` gives conflicting optimizer settings. Verify the actual loss and training configuration for Section V.
-13. **Architecture figures:** Section IV has four caption-only placeholders. The archive's `Images/*.txt` contains figure descriptions. Review the figure assets and placement separately.
+13. **Architecture figures (resolved):** Section IV uses the four approved diagrams in `../figures/`. The LWM token and attention depiction and the Swin window grid are schematic.
 
 ## Manuscript and build
 

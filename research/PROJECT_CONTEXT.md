@@ -35,6 +35,8 @@ The current proposed architecture documents a pretrained LWM (masked channel mod
 
 ## Source and asset provenance
 
+- `../figures/` holds the approved Section III SVG sources and their matching vector PDF exports. `main.tex` includes the PDFs in the order dataset pipeline, conceptual spatial user grouping, and temporal sample construction.
+- Section IV also uses original SVGs and matching vector PDFs in `../figures/`: `01_overall_framework`, `02_lwm_branch`, `03_swin_branch`, and `04_fusion_gru`, in manuscript order.
 - `../main.tex` and `../references.bib` are the live manuscript and bibliography. `../main.pdf` is a pre-existing build artifact, not proof that the current TeX compiles.
 - `archives/Graphs.zip` is the untouched supplied archive (SHA-256 `a2a72d65af4d7ff2abb73e9c0745a1d71deddd611da4047569810400c6339e31`, 14,597,908 bytes). Its 112 files were extracted without rewriting under `assets/Graphs/`.
 - `assets/Graphs/Data.md` contains the current reported result table first, followed by historical tables. `assets/Graphs/Tables.md` mixes architecture/dataset parameters with some conflicting training settings. `assets/Graphs/Paper/` and `assets/Graphs/olderpaper.tex` are historical or drafting material, not automatically authoritative.

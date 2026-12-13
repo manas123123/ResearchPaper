@@ -250,6 +250,14 @@ This section describes the overall dataset construction and preprocessing pipeli
     %                    -
     \subsection{Dataset Construction Pipeline}
 
+    Fig.~\ref{fig:dataset_pipeline} illustrates the overall dataset construction and preprocessing pipeline, including multimodal data extraction, beamforming, user selection, spatial grouping, temporal sample construction, and training-set balancing.
+    \begin{figure}[!t]
+        \centering
+        \includegraphics[width=\columnwidth]{figures/01_dataset_pipeline.pdf}
+        \caption{Overall dataset construction and preprocessing pipeline, from synchronized ViWi data extraction to temporal sample construction, dataset splitting, and training-set balancing.}
+        \label{fig:dataset_pipeline}
+    \end{figure}
+
     For each scene, camera images and corresponding wireless channel data are extracted and aligned for processing.
 
     Beamforming is performed using predefined DFT-based codebooks constructed according to the antenna configuration of the base stations. The codebook follows a structured DFT formulation that provides approximately orthogonal beam directions and uniform spatial coverage. This enables efficient exploration of the angular domain for each user--base station pair. The specific codebook generation parameters are summarized in Table~\ref{tab:codebook}.
@@ -331,6 +339,14 @@ This section describes the overall dataset construction and preprocessing pipeli
 
     Users experiencing similar spatial directions relative to a base station are grouped based on beam angular characteristics. Concretely, beam indices are mapped to angular sectors, and neighboring sectors are merged to define a local spatial neighborhood around each target user. This grouping allows the model to capture spatially correlated blockage patterns among users sharing similar propagation environments.
 
+    Fig.~\ref{fig:user_grouping} illustrates the spatial grouping process, in which neighboring angular sectors are merged to identify users sharing similar beam directions relative to the base station. The diagram is a conceptual illustration.
+    \begin{figure}[!t]
+        \centering
+        \includegraphics[width=\columnwidth]{figures/03_spatial_user_grouping.pdf}
+        \caption{Illustration of spatial user grouping based on beam-angle mapping and neighboring angular sectors.}
+        \label{fig:user_grouping}
+    \end{figure}
+
     Beam-angle information is used only for grouping, while beamforming vectors are retained as inputs to the Large Wireless Model (LWM).
 
     %   Sub-step 2: Sliding-window temporal sequences  
@@ -355,6 +371,14 @@ This section describes the overall dataset construction and preprocessing pipeli
         b_t = \max_{1 \leq k \leq f} y_{t+k}.
     \end{equation}
     The label is $1$ if any of the three future timesteps is NLoS and $0$ if all three are LoS.
+
+    Fig.~\ref{fig:temporal_sequence} illustrates the construction of an individual dataset sample. The eight historical observations form the multimodal input sequence, while the three subsequent blockage states are aggregated into a single binary ground-truth label.
+    \begin{figure}[!t]
+        \centering
+        \includegraphics[width=\columnwidth]{figures/02_temporal_label_construction.pdf}
+        \caption{Temporal sample construction using eight synchronized historical observations and a single binary target derived from three future blockage states.}
+        \label{fig:temporal_sequence}
+    \end{figure}
 
     The model directly predicts the probability of this event from $\mathbf{X}_t$,
 
@@ -423,12 +447,12 @@ This section presents the proposed multimodal framework for proactive blockage p
 
 \begin{figure}[htbp]
     \centering
-    % [Figure placeholder: fig_1_architecture  to be inserted]
-    \caption{Overall architecture of the proposed LWM-Swin-GRU framework: synchronized visual and wireless inputs are encoded, fused, and passed through a GRU temporal model that emits an aggregated blockage prediction.}
+    \includegraphics[width=\columnwidth]{figures/01_overall_framework.pdf}
+    \caption{Overall architecture of the proposed LWM-Swin-GRU framework, illustrating parallel visual and wireless feature extraction, multimodal feature fusion, temporal modeling, and blockage probability prediction.}
     \label{fig:architecture}
 \end{figure}
 
-The proposed framework formulates blockage prediction as a binary classification problem. As described in Section~III, dataset preprocessing assigns the aggregated binary ground-truth label $b_t$, which indicates whether any of the next $f=3$ timesteps is blocked (NLoS). As shown in Figure~\ref{fig:architecture}, each of the $p=8$ historical timesteps carries two synchronized inputs, an RGB camera image and a beamforming vector, that flow through dedicated encoders (Sections~\ref{subsec:lwm} and~\ref{subsec:swin}). The resulting descriptors are concatenated and the 8-step sequence is summarized by a two-layer GRU, whose final state drives a sigmoid head that emits the predicted blockage probability $\hat{b}_t$ (Section~\ref{subsec:fusion_gru}). Table~\ref{tab:model_params} consolidates the parameters of every component.
+The proposed framework formulates blockage prediction as a binary classification problem. As described in Section~III, dataset preprocessing assigns the aggregated binary ground-truth label $b_t$, which indicates whether any of the next $f=3$ timesteps is blocked (NLoS). As shown in Figure~\ref{fig:architecture}, each of the $p=8$ historical timesteps carries two synchronized inputs, an RGB camera image and a beamforming vector. The Swin and LWM encoders produce $512$-dimensional visual and $256$-dimensional wireless features, respectively (Sections~\ref{subsec:swin} and~\ref{subsec:lwm}). The resulting descriptors are concatenated and the 8-step sequence is summarized by a two-layer GRU, whose final state drives a sigmoid head that emits the predicted blockage probability $\hat{b}_t$ (Section~\ref{subsec:fusion_gru}). Table~\ref{tab:model_params} consolidates the parameters of every component.
 
 %                    -
 %  IV-B  LWM Branch
@@ -439,18 +463,18 @@ The proposed framework formulates blockage prediction as a binary classification
 
 \begin{figure}[htbp]
     \centering
-    % [Figure placeholder: fig_3_lwm_architecture  to be inserted]
-    \caption{Large Wireless Model (LWM) branch: the beamforming vector is patched, embedded, and encoded by a self-attention transformer pretrained with masked channel modeling.}
+    \includegraphics[width=\columnwidth]{figures/02_lwm_branch.pdf}
+    \caption{Wireless feature extraction using the pretrained Large Wireless Model, transforming selected beamforming vectors into 256-dimensional wireless representations.}
     \label{fig:lwm_architecture}
 \end{figure}
 
 The wireless branch encodes the beamforming vector into a structured wireless representation using a Large Wireless Model (LWM)~\cite{alikhani2024largewirelessmodellwm}, a transformer-based foundation model for wireless channels. Originally, LWM was pretrained on large-scale DeepMIMO channel datasets using Masked Channel Modeling (MCM), in which a fraction of channel elements is masked and reconstructed so that the model learns the joint spatial (antenna) and frequency (subcarrier) structure of the wireless channel. In our framework, the pretrained LWM encoder is adapted to process the selected beamforming vectors, providing wireless features that complement the camera features for multimodal blockage prediction.
 
-In our implementation, the selected beamforming vectors are provided as the wireless input to the LWM encoder. Following the LWM architecture, these vectors are embedded into structured wireless tokens and processed by a multi-head self-attention transformer. The core attention operation is given by
+In our implementation, the selected beamforming vectors are provided as the wireless input to the LWM encoder. As shown in Fig.~\ref{fig:lwm_architecture}, these vectors are tokenized, embedded, and processed by a multi-head self-attention transformer. The core attention operation is given by
 \begin{equation}
     \mathrm{Attention}(\mathbf{Q},\mathbf{K},\mathbf{V}) = \mathrm{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\!\top}}{\sqrt{d_k}}\right)\mathbf{V},
 \end{equation}
-where $\mathbf{Q}$, $\mathbf{K}$, and $\mathbf{V}$ are the query, key, and value matrices, respectively, and $d_k$ is the key dimension per head. This operation models dependencies among wireless input tokens. The encoder output is pooled to a compact embedding and projected to a $256$-dimensional wireless feature $\mathbf{f}_{\text{wireless}}\in\mathbb{R}^{256}$ for fusion.
+where $\mathbf{Q}$, $\mathbf{K}$, and $\mathbf{V}$ are the query, key, and value matrices, respectively, and $d_k$ is the key dimension per head. This operation models dependencies among wireless input tokens. The encoder output is pooled to a compact embedding and projected to a $256$-dimensional wireless feature $\mathbf{f}_{\text{wireless}}\in\mathbb{R}^{256}$ for fusion. The token counts and attention connections in the figure are schematic.
 
 %                    -
 %  IV-C  Swin Branch
@@ -461,14 +485,14 @@ where $\mathbf{Q}$, $\mathbf{K}$, and $\mathbf{V}$ are the query, key, and value
 
 \begin{figure}[htbp]
     \centering
-    % [Figure placeholder: fig_2_swin_architecture  to be inserted]
-    \caption{Swin Transformer branch: a four-stage hierarchical encoder with shifted-window attention extracts multi-scale visual features from the camera image.}
+    \includegraphics[width=\columnwidth]{figures/03_swin_branch.pdf}
+    \caption{Hierarchical visual feature extraction using the Swin Transformer, illustrating patch embedding, successive feature extraction stages, feature projection, and regular and shifted-window attention.}
     \label{fig:swin_architecture}
 \end{figure}
 
 The visual branch encodes the RGB camera image with a Swin Transformer~\cite{liu2021Swin} pretrained on ImageNet-1K. Unlike a standard Vision Transformer that applies global self-attention over all patches (quadratic cost in the number of tokens), Swin adopts a hierarchical design with window-based attention, achieving linear complexity in image size while still allowing cross-window information flow through window shifting.
 
-The image is first partitioned into non-overlapping $4\times4$ patches and linearly embedded to $C=96$ channels. It then traverses four hierarchical stages, with patch merging between stages halving the spatial resolution and doubling the channel dimension. For a $224\times224$ input this produces feature maps of (resolution, channels) $(56\times56,\,96)$, $(28\times28,\,192)$, $(14\times14,\,384)$, and $(7\times7,\,768)$, with stage depths $(2,2,6,2)$ blocks and $(3,6,12,24)$ attention heads. Where the feature map spans multiple windows, consecutive blocks alternate between regular window attention (W-MSA) computed over non-overlapping $7\times7$ windows and shifted-window attention (SW-MSA) displaced by $\lfloor 7/2\rfloor$ tokens along each axis, so that tokens in neighboring windows interact across successive blocks:
+The image is first partitioned into non-overlapping $4\times4$ patches and linearly embedded to $C=96$ channels. It then traverses the four hierarchical stages shown in Fig.~\ref{fig:swin_architecture}, with patch merging between stages halving the spatial resolution and doubling the channel dimension. For a $224\times224$ input this produces feature maps of (resolution, channels) $(56\times56,\,96)$, $(28\times28,\,192)$, $(14\times14,\,384)$, and $(7\times7,\,768)$, with stage depths $(2,2,6,2)$ blocks and $(3,6,12,24)$ attention heads. The attention panels in Fig.~\ref{fig:swin_architecture} illustrate the two window partitioning schemes using a simplified grid. Where the feature map spans multiple windows, consecutive blocks alternate between regular window attention (W-MSA) computed over non-overlapping $7\times7$ windows and shifted-window attention (SW-MSA) displaced by $\lfloor 7/2\rfloor$ tokens along each axis, so that tokens in neighboring windows interact across successive blocks:
 \begin{align}
     \mathbf{u}_{l}   &= \text{W-MSA}\bigl(\mathrm{LN}(\mathbf{z}_{l-1})\bigr) + \mathbf{z}_{l-1}, \\
     \mathbf{z}_{l}   &= \mathrm{MLP}\bigl(\mathrm{LN}(\mathbf{u}_{l})\bigr) + \mathbf{u}_{l}, \\
@@ -486,12 +510,12 @@ where $\mathrm{LN}$ denotes layer normalization and $\mathrm{MLP}$ denotes the t
 
 \begin{figure}[htbp]
     \centering
-    % [Figure placeholder: fig_5_gru_architecture  to be inserted]
-    \caption{Feature fusion and temporal modeling: the concatenated visual--wireless descriptor is processed by a two-layer GRU over the 8-timestep window.}
+    \includegraphics[width=\columnwidth]{figures/04_fusion_gru.pdf}
+    \caption{Multimodal feature fusion and temporal prediction using a two-layer unidirectional GRU, with the final hidden state used to estimate the blockage probability.}
     \label{fig:gru_architecture}
 \end{figure}
 
-The two branch outputs are combined by late fusion through concatenation:
+As shown in Fig.~\ref{fig:gru_architecture}, the two branch outputs are combined at each timestep by late fusion through concatenation:
 \begin{equation}
     \mathbf{f}_{\text{fused}} = \mathrm{LayerNorm}\bigl(\bigl[\,\mathbf{f}_{\text{visual}};\;\mathbf{f}_{\text{wireless}}\,\bigr]\bigr) \in \mathbb{R}^{768},
 \end{equation}
