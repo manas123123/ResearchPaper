@@ -412,7 +412,7 @@ This section describes the overall dataset construction and preprocessing pipeli
 % %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Proposed LWM-Swin-GRU Framework}
 
-This section presents the proposed multimodal framework for proactive blockage prediction in mmWave V2X networks. The framework couples two pre-trained encoders a Large Wireless Model (LWM) that represents the wireless channel and a Swin Transformer that encodes the camera view whose outputs are fused and processed by a GRU-based temporal model that predicts whether a blockage will occur within the next few timesteps. We refer to this design as the \emph{LWM-Swin-GRU} framework.
+This section presents the proposed multimodal framework for proactive blockage prediction in mmWave V2X networks. The framework couples two pre-trained encoders, a Large Wireless Model (LWM) that encodes the selected beamforming vectors and a Swin Transformer that encodes the camera view. Their outputs are fused and processed by a GRU-based temporal model that predicts whether a blockage will occur within the next few timesteps. We refer to this design as the \emph{LWM-Swin-GRU} framework.
 
 %                    -
 %  IV-A  Overview
@@ -428,11 +428,7 @@ This section presents the proposed multimodal framework for proactive blockage p
     \label{fig:architecture}
 \end{figure}
 
-The proposed framework formulates blockage prediction as a binary classification problem. From the past $p=8$ synchronized observations it predicts whether at least one of the next $f=3$ timesteps will be blocked (NLoS). The target aggregates the future sequence into a single label,
-\begin{equation}
-    y_t = \max\bigl(y_{t+1},\, y_{t+2},\, y_{t+3}\bigr),
-\end{equation}
-where $y_{t+k}=1$ denotes NLoS (blockage) and $y_{t+k}=0$ denotes LoS. This converts the original sequence prediction problem into binary event prediction. As shown in Figure~\ref{fig:architecture}, each timestep carries two synchronized inputs an RGB camera image and a beamforming vector that flow through dedicated encoders (Sections~\ref{subsec:lwm} and~\ref{subsec:swin}); the resulting descriptors are concatenated and the 8-step sequence is summarized by a two-layer GRU, whose final state drives a sigmoid head that emits the aggregated blockage probability (Section~\ref{subsec:fusion_gru}). Table~\ref{tab:model_params} consolidates the parameters of every component.
+The proposed framework formulates blockage prediction as a binary classification problem. As described in Section~III, dataset preprocessing assigns the aggregated binary ground-truth label $b_t$, which indicates whether any of the next $f=3$ timesteps is blocked (NLoS). As shown in Figure~\ref{fig:architecture}, each of the $p=8$ historical timesteps carries two synchronized inputs, an RGB camera image and a beamforming vector, that flow through dedicated encoders (Sections~\ref{subsec:lwm} and~\ref{subsec:swin}). The resulting descriptors are concatenated and the 8-step sequence is summarized by a two-layer GRU, whose final state drives a sigmoid head that emits the predicted blockage probability $\hat{b}_t$ (Section~\ref{subsec:fusion_gru}). Table~\ref{tab:model_params} consolidates the parameters of every component.
 
 %                    -
 %  IV-B  LWM Branch
@@ -448,13 +444,13 @@ where $y_{t+k}=1$ denotes NLoS (blockage) and $y_{t+k}=0$ denotes LoS. This conv
     \label{fig:lwm_architecture}
 \end{figure}
 
-The wireless branch encodes the beamforming vector into a structured wireless representation using a Large Wireless Model (LWM)~\cite{alikhani2024largewirelessmodellwm}, a transformer-based foundation model for wireless channels. Originally, LWM was pretrained on large-scale DeepMIMO channel datasets using Masked Channel Modeling (MCM), in which a fraction of channel elements is masked and reconstructed so that the model learns the joint spatial (antenna) and frequency (subcarrier) structure of the wireless channel. In our framework, the pretrained LWM encoder is adapted to process the selected beamforming vectors rather than raw channels, extracting high-level wireless representations suitable for multimodal blockage prediction. The resulting representation captures propagation, spatial, and channel-state cues that are predictive of LoS/NLoS transitions but are not directly visible to the camera.
+The wireless branch encodes the beamforming vector into a structured wireless representation using a Large Wireless Model (LWM)~\cite{alikhani2024largewirelessmodellwm}, a transformer-based foundation model for wireless channels. Originally, LWM was pretrained on large-scale DeepMIMO channel datasets using Masked Channel Modeling (MCM), in which a fraction of channel elements is masked and reconstructed so that the model learns the joint spatial (antenna) and frequency (subcarrier) structure of the wireless channel. In our framework, the pretrained LWM encoder is adapted to process the selected beamforming vectors, providing wireless features that complement the camera features for multimodal blockage prediction.
 
-In our implementation, the selected beamforming vectors are provided as the wireless input to the LWM encoder. Following the LWM architecture, these vectors are embedded into structured wireless tokens and processed by a multi-head self-attention transformer. The core attention operation,
+In our implementation, the selected beamforming vectors are provided as the wireless input to the LWM encoder. Following the LWM architecture, these vectors are embedded into structured wireless tokens and processed by a multi-head self-attention transformer. The core attention operation is given by
 \begin{equation}
     \mathrm{Attention}(\mathbf{Q},\mathbf{K},\mathbf{V}) = \mathrm{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\!\top}}{\sqrt{d_k}}\right)\mathbf{V},
 \end{equation}
-lets every token attend to all others and capture the dependencies among beams and users that govern blockage dynamics. The encoder output is pooled to a compact embedding and projected to a $256$-dimensional wireless feature $\mathbf{f}_{\text{wireless}}\in\mathbb{R}^{256}$ for fusion. Because LWM is pretrained on diverse scenarios, it generalizes well under limited labels, which is valuable given the size of our dataset.
+where $\mathbf{Q}$, $\mathbf{K}$, and $\mathbf{V}$ are the query, key, and value matrices, respectively, and $d_k$ is the key dimension per head. This operation models dependencies among wireless input tokens. The encoder output is pooled to a compact embedding and projected to a $256$-dimensional wireless feature $\mathbf{f}_{\text{wireless}}\in\mathbb{R}^{256}$ for fusion.
 
 %                    -
 %  IV-C  Swin Branch
@@ -472,12 +468,14 @@ lets every token attend to all others and capture the dependencies among beams a
 
 The visual branch encodes the RGB camera image with a Swin Transformer~\cite{liu2021Swin} pretrained on ImageNet-1K. Unlike a standard Vision Transformer that applies global self-attention over all patches (quadratic cost in the number of tokens), Swin adopts a hierarchical design with window-based attention, achieving linear complexity in image size while still allowing cross-window information flow through window shifting.
 
-The image is first partitioned into non-overlapping $4\times4$ patches and linearly embedded to $C=96$ channels. It then traverses four hierarchical stages, each halving the spatial resolution and doubling the channel dimension. For a $224\times224$ input this produces feature maps of (resolution, channels) $(56\times56,\,96)$, $(28\times28,\,192)$, $(14\times14,\,384)$, and $(7\times7,\,768)$, with stage depths $(2,2,6,2)$ blocks and $(3,6,12,24)$ attention heads. Within each stage, consecutive blocks alternate between regular window attention (W-MSA) computed over non-overlapping $7\times7$ windows and shifted-window attention (SW-MSA) displaced by half a window, so that tokens in neighboring windows interact across successive blocks:
+The image is first partitioned into non-overlapping $4\times4$ patches and linearly embedded to $C=96$ channels. It then traverses four hierarchical stages, with patch merging between stages halving the spatial resolution and doubling the channel dimension. For a $224\times224$ input this produces feature maps of (resolution, channels) $(56\times56,\,96)$, $(28\times28,\,192)$, $(14\times14,\,384)$, and $(7\times7,\,768)$, with stage depths $(2,2,6,2)$ blocks and $(3,6,12,24)$ attention heads. Where the feature map spans multiple windows, consecutive blocks alternate between regular window attention (W-MSA) computed over non-overlapping $7\times7$ windows and shifted-window attention (SW-MSA) displaced by $\lfloor 7/2\rfloor$ tokens along each axis, so that tokens in neighboring windows interact across successive blocks:
 \begin{align}
-    \mathbf{z}_{l}   &= \text{W-MSA}\bigl(\mathrm{LN}(\mathbf{x}_{l-1})\bigr) + \mathbf{x}_{l-1}, \\
-    \mathbf{z}_{l+1} &= \text{SW-MSA}\bigl(\mathrm{LN}(\mathbf{z}_{l})\bigr) + \mathbf{z}_{l},
+    \mathbf{u}_{l}   &= \text{W-MSA}\bigl(\mathrm{LN}(\mathbf{z}_{l-1})\bigr) + \mathbf{z}_{l-1}, \\
+    \mathbf{z}_{l}   &= \mathrm{MLP}\bigl(\mathrm{LN}(\mathbf{u}_{l})\bigr) + \mathbf{u}_{l}, \\
+    \mathbf{u}_{l+1} &= \text{SW-MSA}\bigl(\mathrm{LN}(\mathbf{z}_{l})\bigr) + \mathbf{z}_{l}, \\
+    \mathbf{z}_{l+1} &= \mathrm{MLP}\bigl(\mathrm{LN}(\mathbf{u}_{l+1})\bigr) + \mathbf{u}_{l+1},
 \end{align}
-where $\mathrm{LN}$ denotes layer normalization. This hierarchical, multi-scale scheme is well matched to blockage prediction, where both fine local edges (vehicles, pedestrians) and coarse scene context (intersections, buildings) are informative. The $768$-dimensional representation at the final stage is projected to a $512$-dimensional visual feature $\mathbf{f}_{\text{visual}}\in\mathbb{R}^{512}$ for fusion.
+where $\mathrm{LN}$ denotes layer normalization and $\mathrm{MLP}$ denotes the two-layer multilayer perceptron with GELU activation. For block $i$, $\mathbf{u}_i$ is the output after the attention residual connection and $\mathbf{z}_i$ is the output after the MLP residual connection. This hierarchical, multi-scale scheme is well matched to blockage prediction, where both fine local edges (vehicles, pedestrians) and coarse scene context (intersections, buildings) are informative. The $768$-dimensional representation at the final stage is projected to a $512$-dimensional visual feature $\mathbf{f}_{\text{visual}}\in\mathbb{R}^{512}$ for fusion.
 
 %                    -
 %  IV-D  Fusion and GRU
@@ -493,13 +491,13 @@ where $\mathrm{LN}$ denotes layer normalization. This hierarchical, multi-scale 
     \label{fig:gru_architecture}
 \end{figure}
 
-The two branch outputs are combined by late fusion through concatenation after dimension alignment:
+The two branch outputs are combined by late fusion through concatenation:
 \begin{equation}
     \mathbf{f}_{\text{fused}} = \mathrm{LayerNorm}\bigl(\bigl[\,\mathbf{f}_{\text{visual}};\;\mathbf{f}_{\text{wireless}}\,\bigr]\bigr) \in \mathbb{R}^{768},
 \end{equation}
-where $[\,;\,]$ denotes concatenation and the asymmetric split ($512$ visual versus $256$ wireless) reflects the higher information density of the image modality. Layer normalization and dropout ($0.25$) stabilize and regularize the fused descriptor.
+where $[\,;\,]$ denotes concatenation. Layer normalization and dropout ($0.25$) stabilize and regularize the fused descriptor.
 
-Because blockage is a temporal phenomenon, the per-timestep fused features $\{\mathbf{f}^{(1)}_{\text{fused}},\dots,\mathbf{f}^{(8)}_{\text{fused}}\}$ are passed through a two-layer GRU with hidden size $192$ and dropout $0.25$, which compresses the eight-step history into a final state $\mathbf{h}_t$. The GRU offers a favorable trade-off between temporal modeling capacity and trainability on a dataset of this size, and its low inference cost suits real-time deployment. A sigmoid head maps $\mathbf{h}_t$ to a single scalar probability for the aggregated label, and a threshold of $0.5$ produces the final output: a single binary value, $1$ if any of the next three timesteps is blocked (NLoS) and $0$ otherwise. Consequently, each eight-frame observation window produces a single binary blockage prediction for the subsequent three timesteps. Class imbalance is handled at the data level through the stratified sampling described in Section~III.
+Because blockage is a temporal phenomenon, the per-timestep fused features $(\mathbf{f}^{(1)}_{\text{fused}},\dots,\mathbf{f}^{(8)}_{\text{fused}})$ are passed through a two-layer unidirectional GRU with hidden size $192$ and dropout $0.25$, which compresses the eight-step history into a final state $\mathbf{h}_t$. A sigmoid head maps $\mathbf{h}_t$ to the probability $\hat{b}_t$ of the event $b_t=1$, and a threshold of $0.5$ produces the binary decision. Consequently, each eight-frame observation window produces a single binary blockage prediction for the subsequent three timesteps. Class imbalance is handled at the data level through the stratified sampling described in Section~III.
 %                    -
 %  IV-E  Architecture Parameters
 %  Consolidated dimensions and hyperparameters.
@@ -550,10 +548,10 @@ Table~\ref{tab:model_params} consolidates the dimensions and hyperparameters of 
         \multicolumn{2}{|c|}{\textbf{GRU + Classification Head}} \\
         \hline
         GRU layers / hidden size & 2 / 192 \\
+        GRU directionality & Unidirectional \\
         GRU dropout & 0.25 \\
-        Head output & 1 (binary, aggregated) \\
+        Head output & 1 (event probability) \\
         Decision threshold & 0.5 \\
-        Loss & Binary cross-entropy (BCE) \\
         \hline
     \end{tabular}
 \end{table}
