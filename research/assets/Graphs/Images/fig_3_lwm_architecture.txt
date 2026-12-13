@@ -1,0 +1,101 @@
+Figure 3: Large Wireless Model (LWM) Architecture
+Label: fig:lwm_architecture
+Caption: Large Wireless Model (LWM) architecture for encoding beamforming vectors, showing the transformer encoder structure.
+
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                  LARGE WIRELESS MODEL (LWM) ARCHITECTURE                         │
+│                    (Wireless Encoder for Beamforming Vectors)                    │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  INPUT: Beamforming Vectors (per user, per base station)                          │
+│  ─────────────────────────────────────────────────────────────                    │
+│                                                                                 │
+│  For each user in the grouped neighborhood:                                      │
+│                                                                                 │
+│  ┌───────────────────────────────────────────────────────────────────────────┐  │
+│  │                    INPUT REPRESENTATION                                  │  │
+│  │                    ──────────────────────                                 │  │
+│  │                    Optimal beamforming vector                             │  │
+│  │                    (128-dim complex values)                               │  │
+│  │                                                                          │  │
+│  │                    Converted to real representation:                     │  │
+│  │                    Real part + Imaginary part (256-dim)                  │  │
+│  │                    OR                                                     │  │
+│  │                    Magnitude + Phase (128-dim each) → 256-dim             │  │
+│  └───────────────────────────────────────────────────────────────────────────┘  │
+│                          │                                                       │
+│                          ▼                                                       │
+│  ┌───────────────────────────────────────────────────────────────────────────┐  │
+│  │                    INPUT EMBEDDING                                          │  │
+│  │                    ─────────────────                                        │  │
+│  │                    Linear projection to model dimension                     │  │
+│  │                    256 → d_model (128)                                      │  │
+│  │                                                                          │  │
+│  │                    Output: (seq_len, d_model) = (N_users, 128)            │  │
+│  └───────────────────────────────────────────────────────────────────────────┘  │
+│                          │                                                       │
+│                          ▼                                                       │
+│  ┌───────────────────────────────────────────────────────────────────────────┐  │
+│  │                    POSITIONAL ENCODING                                     │  │
+│  │                    ────────────────────                                     │  │
+│  │                    Learnable positional embeddings                         │  │
+│  │                    Added to input embeddings                                │  │
+│  │                    (Encodes user/group spatial relationships)               │  │
+│  └───────────────────────────────────────────────────────────────────────────┘  │
+│                          │                                                       │
+│                          ▼                                                       │
+│  ┌───────────────────────────────────────────────────────────────────────────┐  │
+│  │                    TRANSFORMER ENCODER                                     │  │
+│  │                    ────────────────────────                                │  │
+│  │                                                                          │  │
+│  │  ┌──────────────────────────────────────────────────────────────┐        │  │
+│  │  │  LAYER 1 → LAYER 2 → ... → LAYER 12                         │        │  │
+│  │  │  ──────────────────────────────────────────────────────────  │        │  │
+│  │  │                                                              │        │  │
+│  │  │  Each Layer:                                                 │        │  │
+│  │  │  ┌──────────────────────────────────────────────────┐       │        │  │
+│  │  │  │  1. Multi-Head Self-Attention (n_heads=8)         │       │        │  │
+│  │  │  │     ┌─────────────────────────────────────────┐    │       │        │  │
+│  │  │  │     │ Query, Key, Value projections          │    │       │        │  │
+│  │  │  │     │ Scaled dot-product attention           │    │       │        │  │
+│  │  │  │     │ Multi-head concatenation + projection   │    │       │        │  │
+│  │  │  │     └─────────────────────────────────────────┘    │       │        │  │
+│  │  │  │                                                     │       │        │  │
+│  │  │  │  2. Add & Norm (Residual connection + LayerNorm)  │       │        │  │
+│  │  │  │                                                     │       │        │  │
+│  │  │  │  3. Feed-Forward Network (FFN)                    │       │        │  │
+│  │  │  │     ┌─────────────────────────────────────────┐    │       │        │  │
+│  │  │  │     │ Two linear layers with GELU activation │    │       │        │  │
+│  │  │  │     │ d_model → d_ff → d_model               │    │       │        │  │
+│  │  │  │     │ (d_ff = 4 × d_model = 512)              │    │       │        │  │
+│  │  │  │     └─────────────────────────────────────────┘    │       │        │  │
+│  │  │  │                                                     │       │        │  │
+│  │  │  │  4. Add & Norm (Residual connection + LayerNorm)  │       │        │  │
+│  │  │  └──────────────────────────────────────────────────┘       │        │  │
+│  │  │                                                              │        │  │
+│  │  └──────────────────────────────────────────────────────────────┘        │  │
+│  │                                                                          │  │
+│  └───────────────────────────────────────────────────────────────────────────┘  │
+│                          │                                                       │
+│                          ▼                                                       │
+│  ┌───────────────────────────────────────────────────────────────────────────┐  │
+│  │                    OUTPUT AGGREGATION                                      │  │
+│  │                    ────────────────────                                    │  │
+│  │                    Mean/Max pooling over user dimension                     │  │
+│  │                    OR                                                      │  │
+│  │                    Learnable attention aggregation                         │  │
+│  │                    Output: 128-dim sequence embedding                        │  │
+│  └───────────────────────────────────────────────────────────────────────────┘  │
+│                          │                                                       │
+│                          ▼                                                       │
+│  ┌───────────────────────────────────────────────────────────────────────────┐  │
+│  │                    OUTPUT PROJECTION                                       │  │
+│  │                    ────────────────────                                    │  │
+│  │                    Linear layer: 128 → 256                                 │  │
+│  │                    Output: 256-dim wireless feature vector                  │  │
+│  └───────────────────────────────────────────────────────────────────────────┘  │
+│                          │                                                       │
+│                          ▼                                                       │
+│  OUTPUT: 256-dim wireless feature vector (for fusion)                             │
+│                                                                                 │
+└─────────────────────────────────────────────────────────────────────────────────┘

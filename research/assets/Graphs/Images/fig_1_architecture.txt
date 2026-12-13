@@ -1,0 +1,87 @@
+Figure 1: Overall Architecture of the Proposed ViT-LoS-V2X Framework
+Label: fig:architecture
+Caption: Overall architecture of the proposed ViT-LoS-V2X framework showing the multimodal pipeline from visual and wireless inputs through temporal modeling to blockage prediction.
+
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                        PROPOSED ARCHITECTURE OVERVIEW                          │
+│                    ViT-LoS-V2X: Multimodal Blockage Prediction                 │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  INPUT: 8 Historical Timesteps × (RGB + Beamforming Vectors)                   │
+│  ───────────────────────────────────────────────────────────────────────────  │
+│                                                                                 │
+│  ┌─────────────────────────────────────────────────────────────────────────┐  │
+│  │                      MODALITY-SPECIFIC ENCODERS                          │  │
+│  ├─────────────────────────────────────────────────────────────────────────┤  │
+│  │                                                                          │  │
+│  │  VISUAL BRANCH                    WIRELESS BRANCH                         │  │
+│  │  ────────────                    ────────────────                        │  │
+│  │                                                                          │  │
+│  │  RGB Camera Input              Beamforming Vectors                        │  │
+│  │  (224 × 224 × 3)               (per user, per BS)                         │  │
+│  │          │                               │                                  │  │
+│  │          ▼                               ▼                                  │  │
+│  │  ┌───────────────┐            ┌───────────────────┐                       │  │
+│  │  │  Swin         │            │  Large Wireless   │                       │  │
+│  │  │  Transformer  │            │  Model (LWM)      │                       │  │
+│  │  │  Base         │            │  Encoder          │                       │  │
+│  │  └───────────────┘            └───────────────────┘                       │  │
+│  │          │                               │                                  │  │
+│  │          ▼                               ▼                                  │  │
+│  │  768-dim features              128-dim → 256-dim                          │  │
+│  │          │                               │                                  │  │
+│  │          ▼                               ▼                                  │  │
+│  │  Projection Layer              Output Projection                          │  │
+│  │  768 → 512                     128 → 256                                   │  │
+│  │          │                               │                                  │  │
+│  │          ▼                               │                                  │  │
+│  │     512-dim visual features           │                                  │  │
+│  │                                         │                                  │  │
+│  └─────────────────┬───────────────────────┘                                  │
+│                    │                                                          │
+│                    ▼                                                          │
+│            ┌───────────────┐                                                  │
+│            │  CONCATENATE  │                                                  │
+│            │  (512 + 256)  │                                                  │
+│            └───────────────┘                                                  │
+│                    │                                                          │
+│                    ▼                                                          │
+│              768-dim fused features                                           │
+│                    │                                                          │
+│                    ▼                                                          │
+│  ┌─────────────────────────────────────────────────────────────────────────┐  │
+│  │                       TEMPORAL MODELING                                 │  │
+│  ├─────────────────────────────────────────────────────────────────────────┤  │
+│  │                                                                          │  │
+│  │                    ┌───────────────┐                                     │  │
+│  │                    │  GRU Layer   │                                     │  │
+│  │                    │  (2 layers)  │                                     │  │
+│  │                    │  hidden=192  │                                     │  │
+│  │                    │  dropout=0.25│                                     │  │
+│  │                    └───────────────┘                                     │  │
+│  │                            │                                              │  │
+│  │                            ▼                                              │  │
+│  │                    192-dim temporal features                               │  │
+│  │                                                                          │  │
+│  └─────────────────────────────────────────────────────────────────────────┘  │
+│                    │                                                          │
+│                    ▼                                                          │
+│  ┌─────────────────────────────────────────────────────────────────────────┐  │
+│  │                    CLASSIFICATION HEAD                                  │  │
+│  ├─────────────────────────────────────────────────────────────────────────┤  │
+│  │                                                                          │  │
+│  │                    Fully Connected Layer                                │  │
+│  │                    192 → 1                                               │  │
+│  │                            │                                              │  │
+│  │                            ▼                                              │  │
+│  │                    Sigmoid Activation                                    │  │
+│  │                            │                                              │  │
+│  │                            ▼                                              │  │
+│  │                    LoS / NLoS Probability                                 │  │
+│  │                                                                          │  │
+│  └─────────────────────────────────────────────────────────────────────────┘  │
+│                    │                                                          │
+│                    ▼                                                          │
+│  OUTPUT: Binary prediction (1 if ANY blockage in next 3 steps, 0 if ALL LoS)      │
+│                                                                                 │
+└─────────────────────────────────────────────────────────────────────────────────┘

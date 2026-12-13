@@ -12,6 +12,7 @@
 % ============================================================
 \usepackage{graphicx}       % For including images (\includegraphics)
 \usepackage{amsmath}        % Extended math environments and symbols
+\usepackage{amsfonts}       % Blackboard-bold symbols (\mathbb)
 \usepackage{cite}           % IEEE-style citation sorting/compression
 \usepackage{xcolor}         % Colored text  used for co-author review comments
 \usepackage{subcaption}     % Sub-figures (subfigure environment)
@@ -60,12 +61,11 @@
 \title{ViT-LoS-V2X: Blockage Prediction for 6G Vehicular Networks}
 
 % Author list
-% NOTE: "Manas~asd"  the surname placeholder "asd" needs to be
-%       updated before submission.
-\author{Manas~asd,~\IEEEmembership{Student~Member,~IEEE,}
-Ashwin~Premani,
-Sunila~Akbar,~\IEEEmembership{Senior~Member,~IEEE,}
-and~Hira~Mariam,~\IEEEmembership{Senior~Member,~IEEE}
+\author{%
+    Manas~Agrawal,~\IEEEmembership{Student~Member,~IEEE,}
+    Ashwin~Premani,~\IEEEmembership{Student~Member,~IEEE,}\\
+    Sunila~Akbar,~\IEEEmembership{Senior~Member,~IEEE,}
+    and~Hira~Mariam,~\IEEEmembership{Senior~Member,~IEEE}%
 }
 
 % Running headers (left = journal info, right = short author + title)
@@ -612,7 +612,7 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
     %   Table V: Full implementation parameters  
     % \footnotesize
     % \setlength{\tabcolsep}{4pt}
-    \begin{tabNle}[!h]
+    \begin{table}[!h]
         \caption{Implementation Parameters.}
         \label{tab:implementation}
         \centering
@@ -856,9 +856,7 @@ To effectively adapt the hybrid architecture for blockage prediction while mitig
         \label{fig:our_results}
     \end{figure}
 
-    % NOTE: \ref{fig:proposed_results} below is undefined 
-    %       likely should be \ref{fig:our_results}. Needs fix.
-    Fig.~\ref{fig:proposed_results} shows the training behavior of the proposed framework. The validation accuracy stabilizes after early epochs, while the validation loss reflects the effect of focal loss emphasizing hard samples, indicating controlled overfitting during optimization.
+    Fig.~\ref{fig:our_results} shows the training behavior of the proposed framework. The validation accuracy stabilizes after early epochs, while the validation loss reflects the effect of focal loss emphasizing hard samples, indicating controlled overfitting during optimization.
 
     %   Quantitative comparison: baseline vs. proposed  
     \subsubsection{Comparison with Baseline Method}

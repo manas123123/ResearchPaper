@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "projectId": "a286d5cc-6562-49db-9b79-5b3beb588d4b",
+  "name": "Research_Paper",
+  "rootDocuments": [
+    {
+      "path": "main.tex",
+      "name": "main",
+      "isDefault": true
+    }
+  ],
+  "primaryBibliography": "references.bib",
+  "trusted": false,
+  "engine": "pdf",
+  "venue": "neurips",
+  "wordBudget": null,
+  "pageBudget": 9,
+  "spellingWords": []
+}

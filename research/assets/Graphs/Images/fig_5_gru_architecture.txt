@@ -1,0 +1,80 @@
+Figure 5: GRU Temporal Modeling Architecture
+Label: fig:gru_architecture
+Caption: GRU-based temporal modeling architecture showing the two-layer stacked GRU processing the 8-timestep input sequence.
+
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                     GRU TEMPORAL MODELING ARCHITECTURE                             │
+│                  (Capturing Blockage Evolution Dynamics)                        │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  INPUT SEQUENCE: 8 timesteps × 768-dim fused features                            │
+│  ─────────────────────────────────────────────────────────────                  │
+│                                                                                 │
+│  ┌─────────────────────────────────────────────────────────────────────────┐    │
+│  │                    SEQUENCE INPUT                                        │    │
+│  │                    ──────────────────────                                │    │
+│  │                    Shape: (batch_size, seq_len=8, feat_dim=768)           │    │
+│  │                                                                          │    │
+│  │  Timestep 1:  x₁ ────────┐                                                │    │
+│  │  Timestep 2:  x₂ ────────┤                                                │    │
+│  │  Timestep 3:  x₃ ────────┤                                                │    │
+│  │  Timestep 4:  x₄ ────────┤                                                │    │
+│  │  Timestep 5:  x₅ ────────┼─────────► GRU LAYER 1                          │    │
+│  │  Timestep 6:  x₆ ────────┤                 (hidden_size=192)              │    │
+│  │  Timestep 7:  x₇ ────────┤                                                │    │
+│  │  Timestep 8:  x₈ ────────┘                                                │    │
+│  │                                                                          │    │
+│  │                              ┌─────────────────────────────────┐          │    │
+│  │                              │  GRU CELL 1 (First Layer)      │          │    │
+│  │                              │  ──────────────────────────  │          │    │
+│  │                              │                                 │          │    │
+│  │                              │  ┌───────────────────────┐     │          │    │
+│  │                              │  │ Update Gate (z)       │     │          │    │
+│  │                              │  │ z = σ(W_z·[h,x] + b_z) │     │          │    │
+│  │                              │  └───────────────────────┘     │          │    │
+│  │                              │                                 │          │    │
+│  │                              │  ┌───────────────────────┐     │          │    │
+│  │                              │  │ Reset Gate (r)        │     │          │    │
+│  │                              │  │ r = σ(W_r·[h,x] + b_r) │     │          │    │
+│  │                              │  │                       │     │          │    │
+│  │                              │  │ Candidate: h̃ = tanh(...)│     │          │    │
+│  │                              │  │ New: h_new = (1-z)⊙h + │     │          │    │
+│  │                              │  │                z⊙h̃     │     │          │    │
+│  │                              │  └───────────────────────┘     │          │    │
+│  │                              │                                 │          │    │
+│  │                              └─────────────────────────────────┘          │    │
+│  │                                                                         │    │
+│  │                              Output shape: (batch, 8, 192)                │    │
+│  │                                      │                                   │    │
+│  │                                      ▼                                   │    │
+│  │                              ┌─────────────────────────────────┐          │    │
+│  │                              │  GRU CELL 2 (Second Layer)       │          │    │
+│  │                              │  ─────────────────────────────  │          │    │
+│  │                              │  (Same structure, depth=2)       │          │    │
+│  │                              └─────────────────────────────────┘          │    │
+│  │                                                                         │    │
+│  │                              Output shape: (batch, 8, 192)                │    │
+│  └──────────────────────────────────────────────────────────────────────────┘  │
+│                                      │                                            │
+│                                      ▼                                            │
+│  ┌─────────────────────────────────────────────────────────────────────────┐    │
+│  │                    OUTPUT SELECTION                                       │    │
+│  │                    ─────────────────────                                   │    │
+│  │                    Two common approaches:                                 │    │
+│  │                    1. Last timestep only: h[:, -1, :] → 192-dim          │    │
+│  │                    2. All timesteps (for multi-step): h → (batch, 8, 192) │    │
+│  └───────────────────────────────────────────────────────────────────────────┘  │
+│                                      │                                            │
+│                                      ▼                                            │
+│  ┌─────────────────────────────────────────────────────────────────────────┐    │
+│  │                    DROPOUT REGULARIZATION                                 │    │
+│  │                    ────────────────────────────                            │    │
+│  │                    Dropout(0.25) applied to hidden states                 │    │
+│  │                    (Prevents overfitting on temporal patterns)              │    │
+│  └───────────────────────────────────────────────────────────────────────────┘  │
+│                                      │                                            │
+│                                      ▼                                            │
+│  OUTPUT: 192-dim temporal feature vector (or sequence)                          │
+│          (encodes evolution pattern from 8 input timesteps)                     │
+│                                                                                 │
+└─────────────────────────────────────────────────────────────────────────────────┘

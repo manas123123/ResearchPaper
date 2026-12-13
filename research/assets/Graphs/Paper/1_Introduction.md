@@ -1,0 +1,53 @@
+\section{Introduction}
+
+\subsection{Background and Motivation}
+
+\IEEEPARstart{T}{he} evolution towards sixth-generation (6G) wireless communication networks is driven by the increasing demand for higher data rates, lower latency, and reliable connectivity across emerging applications \cite{8766143,8968397,9390169}. To accommodate these requirements, future wireless systems are expected to increasingly utilize higher frequency bands, including millimeter-wave (mmWave) and sub-terahertz (sub-THz) frequencies. However, communication at these frequencies is particularly susceptible to signal attenuation and blockage caused by physical obstacles, resulting in fluctuations in the signal-to-noise ratio (SNR) and potential communication failures \cite{8387508,9088257}.
+
+These challenges are particularly significant in Vehicle-to-Everything (V2X) networks, where vehicles communicate with other vehicles, roadside infrastructure, and surrounding road users. V2X communication supports intelligent transportation applications, including cooperative driving, traffic management, and autonomous navigation \cite{8638509}. Due to the continuous movement of vehicles and surrounding obstacles, communication links can rapidly transition between Line-of-Sight (LoS) and Non-Line-of-Sight (NLoS) conditions. Proactively predicting such transitions can enable communication systems to initiate preventive measures, such as beam switching or base station handover, before a blockage occurs.
+
+The integration of advanced sensing capabilities into future wireless networks provides an opportunity to improve blockage prediction. Sensors such as RGB cameras, LiDAR, and radar can provide environmental information that complements conventional wireless measurements \cite{8766143,9128408}. While wireless data provides information about signal propagation and communication link characteristics, visual data captures contextual information about surrounding vehicles, obstacles, and environmental conditions. Combining these complementary data modalities enables a more comprehensive representation of the vehicular environment.
+
+Deep Learning (DL) techniques have demonstrated significant potential in extracting meaningful representations from heterogeneous data. In particular, Gharsallah and Kaddoum \cite{10680020} introduced a multimodal blockage prediction framework combining Convolutional Neural Networks (CNNs), Vision Transformers (ViTs), and Gated Recurrent Units (GRUs). In their framework, CNNs extract features from beamforming vectors, ViTs capture spatial relationships within RGB images, and GRUs model the temporal evolution of the extracted features to predict future blockage events.
+
+Although this approach demonstrates the effectiveness of multimodal learning for blockage prediction, its computational requirements motivate the investigation of more efficient feature extraction architectures. In highly dynamic vehicular environments, the effectiveness of proactive blockage prediction depends not only on prediction accuracy but also on the time required to generate a prediction. Excessive computational delays may reduce the time available for preventive communication decisions. Therefore, achieving a favorable balance between predictive performance and computational efficiency is an important consideration in the development of blockage prediction frameworks.
+
+The Swin Transformer \cite{9710580} offers an alternative to conventional ViTs for visual feature extraction. Unlike standard ViTs, which employ global self-attention across image patches, the Swin Transformer computes self-attention within local windows and enables interactions between neighboring windows through a shifted-window mechanism. Its hierarchical architecture facilitates multi-scale feature extraction while reducing the computational complexity associated with global self-attention. These characteristics make the Swin Transformer a promising candidate for computationally efficient visual feature extraction in vehicular environments.
+
+In addition to improvements in visual feature extraction, recent developments in wireless foundation models provide new opportunities for learning wireless-domain representations. The Large Wireless Model (LWM) \cite{alikhani2024largewirelessmodellwm} is a transformer-based foundation model pretrained on wireless channel data to capture structural relationships within wireless signals. Unlike conventional CNN-based approaches that learn task-specific features, LWM provides pretrained representations that can be adapted to downstream wireless applications. This motivates the investigation of LWM as an alternative wireless feature extractor for beamforming data in multimodal blockage prediction.
+
+Based on these considerations, this work proposes a multimodal LWM--Swin--GRU framework for proactive blockage prediction in V2X networks. The proposed framework replaces the CNN-based wireless encoder and ViT-based visual encoder of the existing architecture with LWM and the Swin Transformer, respectively, while retaining GRU-based temporal modeling. Using the Vision-Aided Wireless Communications (ViWi) dataset \cite{9128579}, we systematically investigate the individual and combined effects of these architectural modifications on prediction accuracy and computational efficiency.
+
+
+\subsection{Related Work}
+
+Blockage prediction has emerged as an important research area in high-frequency wireless communication systems. Existing approaches utilize wireless measurements, environmental sensing data, or a combination of both to anticipate changes in communication link conditions.
+
+Wireless data-driven approaches have demonstrated the potential of DL techniques for beam management and blockage prediction. Alkhateeb \textit{et al.} \cite{8387508} investigated DL-based coordinated beamforming for highly mobile mmWave communication systems. Other studies have explored the use of sub-6 GHz channel information to support mmWave beam and blockage prediction \cite{9088257}. Wireless-signature-based approaches have also investigated blockage prediction using wireless measurements without relying exclusively on visual information \cite{9771190}. While these methods provide valuable information about communication link conditions, environmental observations can offer complementary information about potential blockage sources.
+
+Vision-aided wireless communication addresses this opportunity by incorporating visual information into wireless network management. Alrabeiah \textit{et al.} \cite{9128408} demonstrated the potential of camera-based observations for beam and blockage prediction in mmWave communication systems. The ViWi dataset framework \cite{9128579} subsequently introduced a multimodal simulation environment containing synchronized visual and wireless data, supporting the development and evaluation of vision-aided wireless communication algorithms. Visual information has also been explored in proactive handover mechanisms to anticipate blockage events and improve communication continuity \cite{9512383}.
+
+Building upon these developments, Gharsallah and Kaddoum \cite{10680020} proposed the ViT-LoS-V2X framework, which integrates CNN-based wireless feature extraction, ViT-based visual feature extraction, and GRU-based temporal prediction. Their approach processes beamforming vectors and RGB images without relying on an explicit object detection component, thereby reducing the dependency of blockage prediction on object detection performance. This framework serves as the architectural foundation and reference baseline for the present work.
+
+Recent developments in transformer-based architectures offer opportunities to improve multimodal feature extraction. The Vision Transformer introduced by Dosovitskiy \textit{et al.} \cite{dosovitskiy2021an} represents images as sequences of patches and employs self-attention \cite{vaswani2017attention} to capture global spatial relationships. However, global self-attention introduces quadratic computational complexity with respect to the number of input tokens. The Swin Transformer \cite{9710580} addresses this limitation through hierarchical representations and shifted-window attention, providing an alternative approach to extracting spatial features with reduced attention complexity.
+
+Similarly, foundation models have recently been introduced into wireless communications to learn transferable representations from large-scale wireless datasets. The Large Wireless Model proposed in \cite{alikhani2024largewirelessmodellwm} employs a transformer-based architecture pretrained through masked channel modeling to capture structural relationships within wireless channel data. These pretrained representations provide an opportunity to investigate wireless foundation models for downstream applications, including blockage prediction.
+
+Although existing studies have demonstrated the effectiveness of multimodal learning for blockage prediction, the impact of combining hierarchical visual encoders with pretrained wireless foundation models on the trade-off between prediction accuracy and computational efficiency warrants further investigation. This work examines this trade-off through a systematic comparison of CNN, LWM, ViT, and Swin Transformer-based feature extraction configurations within a GRU-based temporal prediction framework.
+
+
+\subsection{Contributions}
+
+The main contributions of this work are summarized as follows:
+
+\begin{itemize}
+
+    \item We reproduce the CNN--ViT--GRU architecture introduced in \cite{10680020} using synchronized RGB images and beamforming vectors from the ViWi dataset, establishing a reference baseline for comparative evaluation.
+
+    \item We propose a multimodal LWM--Swin--GRU framework that integrates a pretrained Large Wireless Model for wireless feature extraction, a hierarchical Swin Transformer for visual feature extraction, and a GRU-based temporal predictor for proactive blockage prediction in V2X networks.
+
+    \item We conduct a comparative evaluation of six architectural configurations to investigate the individual and combined effects of different wireless and visual feature extraction components, as well as the contribution of visual information to blockage prediction.
+
+    \item We investigate the trade-off between prediction accuracy and computational efficiency. The experimental results indicate that LWM improves prediction accuracy in multimodal configurations, while the Swin Transformer substantially reduces computational time. Their integration achieves comparable prediction accuracy with reduced computational overhead relative to the reproduced CNN--ViT--GRU baseline.
+
+\end{itemize}
