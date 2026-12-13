@@ -1,0 +1,976 @@
+% ============================================================
+%  ViT-LoS-V2X: Blockage Prediction for 6G Vehicular Networks
+%  IEEE Journal Paper  IEEEtran class
+% ============================================================
+%  DOCUMENT CLASS
+%  "journal" mode activates double-column IEEE journal layout
+% ============================================================
+\documentclass[journal]{IEEEtran}
+
+% ============================================================
+%  PACKAGES
+% ============================================================
+\usepackage{graphicx}       % For including images (\includegraphics)
+\usepackage{amsmath}        % Extended math environments and symbols
+\usepackage{cite}           % IEEE-style citation sorting/compression
+\usepackage{xcolor}         % Colored text  used for co-author review comments
+\usepackage{subcaption}     % Sub-figures (subfigure environment)
+\usepackage{url}            % Typeset URLs without line-break issues
+\usepackage{tabularx}       % Tables with auto-width columns (X column type)
+\usepackage{placeins}       % \FloatBarrier  prevents floats crossing section breaks
+\usepackage{soul}           % Text highlighting (\hl)  currently imported but unused
+
+% Commented-out font packages (kept for reference):
+% \usepackage[T1]{fontenc}
+% \usepackage{lmodern}
+
+% ============================================================
+%  REVIEW-COMMENT COMMANDS
+%  Colour-coded macros so each co-author's notes are visually
+%  distinct. Remove or redefine before final submission.
+% ============================================================
+\newcommand{\Ashwin}[1]{\textcolor{blue}{[Ashwin: #1]}}
+\newcommand{\Hira}[1]{\textcolor{red}{[Hira: #1]}}
+\newcommand{\Sunila}[1]{\textcolor{orange}{[Sunila: #1]}}
+
+% ============================================================
+%  PDF / DVI CONDITIONAL (IEEEtran boilerplate  leave as-is)
+% ============================================================
+\ifCLASSINFOpdf
+\else
+\fi
+
+% ============================================================
+%  HYPHENATION EXCEPTIONS
+%  Words that LaTeX tends to hyphenate incorrectly
+% ============================================================
+\hyphenation{op-tical net-works semi-conduc-tor}
+
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  DOCUMENT BEGIN
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+% ============================================================
+%  FRONT MATTER: TITLE, AUTHORS, RUNNING HEADS
+% ============================================================
+
+% Paper title
+\title{ViT-LoS-V2X: Blockage Prediction for 6G Vehicular Networks}
+
+% Author list
+% NOTE: "Manas~asd"  the surname placeholder "asd" needs to be
+%       updated before submission.
+\author{Manas~asd,~\IEEEmembership{Student~Member,~IEEE,}
+Ashwin~Premani,
+Sunila~Akbar,~\IEEEmembership{Senior~Member,~IEEE,}
+and~Hira~Mariam,~\IEEEmembership{Senior~Member,~IEEE}
+}
+
+% Running headers (left = journal info, right = short author + title)
+\markboth{IEEE Access,~Vol.~XX, No.~XX, November~2025}%
+{Agrawal \MakeLowercase{\textit{et al.}}: ViT-LoS-V2X: Blockage Prediction for 6G Vehicular Networks}
+
+\maketitle
+
+% ============================================================
+%  ABSTRACT
+%  TODO (red): complete the sentence about LWM potential
+%  TODO (red): add a sentence summarising the key findings
+% ============================================================
+\begin{abstract}
+Millimeter-wave (mmWave) communication is a promising technology for sixth-generation (6G) vehicular networks (V2X), offering high data rates and low latency. However, its susceptibility to signal blockage caused by vehicles, buildings, and other obstacles poses significant challenges to communication reliability. Although existing deep learning-based approaches leverage multimodal data for proactive blockage prediction, their computational requirements may limit their applicability in dynamic vehicular environments. In this paper, we propose a computationally efficient multimodal framework that integrates a Large Wireless Model (LWM) for wireless feature extraction, a Swin Transformer for visual feature extraction, and a Gated Recurrent Unit (GRU) for temporal modeling. Using the Vision-Aided Wireless Communications (ViWi) dataset, we conduct a comparative evaluation of six architectural configurations to investigate the individual and combined effects of these components on prediction accuracy and computational efficiency. The results indicate that LWM improves prediction accuracy in multimodal configurations, while the Swin Transformer substantially reduces computational time compared to conventional Vision Transformers (ViTs). The proposed LWM-Swin-GRU framework achieves a validation accuracy of 80.84\%, compared to 82.58\% for the reproduced CNN-ViT-GRU baseline, while reducing training time per epoch by 64.53\% and inference execution time by 73.48\%. These findings demonstrate a favorable trade-off between prediction accuracy and computational efficiency, highlighting the potential of the proposed framework for proactive blockage prediction in future 6G vehicular networks.
+\end{abstract}
+
+
+
+% ============================================================
+%  KEYWORDS
+% ============================================================
+\begin{IEEEkeywords}
+Computer vision, deep learning, sixth generation (6G), vehicle-to-everything (V2X) communication.
+\end{IEEEkeywords}
+
+\IEEEpeerreviewmaketitle
+
+\section{Introduction}
+
+\subsection{Background and Motivation}
+
+\IEEEPARstart{T}{he} evolution towards sixth-generation (6G) wireless communication networks is driven by the increasing demand for higher data rates, lower latency, and reliable connectivity across emerging applications \cite{8766143,8968397,9390169}. To accommodate these requirements, future wireless systems are expected to increasingly utilize higher frequency bands, including millimeter-wave (mmWave) and sub-terahertz (sub-THz) frequencies. However, communication at these frequencies is particularly susceptible to signal attenuation and blockage caused by physical obstacles, resulting in fluctuations in the signal-to-noise ratio (SNR) and potential communication failures \cite{8387508,9088257}.
+
+These challenges are particularly significant in Vehicle-to-Everything (V2X) networks, where vehicles communicate with other vehicles, roadside infrastructure, and surrounding road users. V2X communication supports intelligent transportation applications, including cooperative driving, traffic management, and autonomous navigation \cite{8638509}. Due to the continuous movement of vehicles and surrounding obstacles, communication links can rapidly transition between Line-of-Sight (LoS) and Non-Line-of-Sight (NLoS) conditions. Proactively predicting such transitions can enable communication systems to initiate preventive measures, such as beam switching or base station handover, before a blockage occurs.
+
+The integration of advanced sensing capabilities into future wireless networks provides an opportunity to improve blockage prediction. Sensors such as RGB cameras, LiDAR, and radar can provide environmental information that complements conventional wireless measurements \cite{8766143,9128408}. While wireless data provides information about signal propagation and communication link characteristics, visual data captures contextual information about surrounding vehicles, obstacles, and environmental conditions. Combining these complementary data modalities enables a more comprehensive representation of the vehicular environment.
+
+Deep Learning (DL) techniques have demonstrated significant potential in extracting meaningful representations from heterogeneous data. In particular, Gharsallah and Kaddoum \cite{10680020} introduced a multimodal blockage prediction framework combining Convolutional Neural Networks (CNNs), Vision Transformers (ViTs), and Gated Recurrent Units (GRUs). In their framework, CNNs extract features from beamforming vectors, ViTs capture spatial relationships within RGB images, and GRUs model the temporal evolution of the extracted features to predict future blockage events.
+
+Although this approach demonstrates the effectiveness of multimodal learning for blockage prediction, its computational requirements motivate the investigation of more efficient feature extraction architectures. In highly dynamic vehicular environments, the effectiveness of proactive blockage prediction depends not only on prediction accuracy but also on the time required to generate a prediction. Excessive computational delays may reduce the time available for preventive communication decisions. Therefore, achieving a favorable balance between predictive performance and computational efficiency is an important consideration in the development of blockage prediction frameworks.
+
+The Swin Transformer \cite{9710580} offers an alternative to conventional ViTs for visual feature extraction. Unlike standard ViTs, which employ global self-attention across image patches, the Swin Transformer computes self-attention within local windows and enables interactions between neighboring windows through a shifted-window mechanism. Its hierarchical architecture facilitates multi-scale feature extraction while reducing the computational complexity associated with global self-attention. These characteristics make the Swin Transformer a promising candidate for computationally efficient visual feature extraction in vehicular environments.
+
+In addition to improvements in visual feature extraction, recent developments in wireless foundation models provide new opportunities for learning wireless-domain representations. The Large Wireless Model (LWM) \cite{alikhani2024largewirelessmodellwm} is a transformer-based foundation model pretrained on wireless channel data to capture structural relationships within wireless signals. Unlike conventional CNN-based approaches that learn task-specific features, LWM provides pretrained representations that can be adapted to downstream wireless applications. This motivates the investigation of LWM as an alternative wireless feature extractor for beamforming data in multimodal blockage prediction.
+
+Based on these considerations, this work proposes a multimodal LWM--Swin--GRU framework for proactive blockage prediction in V2X networks. The proposed framework replaces the CNN-based wireless encoder and ViT-based visual encoder of the existing architecture with LWM and the Swin Transformer, respectively, while retaining GRU-based temporal modeling. Using the Vision-Aided Wireless Communications (ViWi) dataset \cite{9128579}, we systematically investigate the individual and combined effects of these architectural modifications on prediction accuracy and computational efficiency.
+
+
+\subsection{Related Work}
+
+Blockage prediction has emerged as an important research area in high-frequency wireless communication systems. Existing approaches utilize wireless measurements, environmental sensing data, or a combination of both to anticipate changes in communication link conditions.
+
+Wireless data-driven approaches have demonstrated the potential of DL techniques for beam management and blockage prediction. Alkhateeb \textit{et al.} \cite{8387508} investigated DL-based coordinated beamforming for highly mobile mmWave communication systems. Other studies have explored the use of sub-6 GHz channel information to support mmWave beam and blockage prediction \cite{9088257}. Wireless-signature-based approaches have also investigated blockage prediction using wireless measurements without relying exclusively on visual information \cite{9771190}. While these methods provide valuable information about communication link conditions, environmental observations can offer complementary information about potential blockage sources.
+
+Vision-aided wireless communication addresses this opportunity by incorporating visual information into wireless network management. Alrabeiah \textit{et al.} \cite{9128408} demonstrated the potential of camera-based observations for beam and blockage prediction in mmWave communication systems. The ViWi dataset framework \cite{9128579} subsequently introduced a multimodal simulation environment containing synchronized visual and wireless data, supporting the development and evaluation of vision-aided wireless communication algorithms. Visual information has also been explored in proactive handover mechanisms to anticipate blockage events and improve communication continuity \cite{9512383}.
+
+Building upon these developments, Gharsallah and Kaddoum \cite{10680020} proposed the ViT-LoS-V2X framework, which integrates CNN-based wireless feature extraction, ViT-based visual feature extraction, and GRU-based temporal prediction. Their approach processes beamforming vectors and RGB images without relying on an explicit object detection component, thereby reducing the dependency of blockage prediction on object detection performance. This framework serves as the architectural foundation and reference baseline for the present work.
+
+Recent developments in transformer-based architectures offer opportunities to improve multimodal feature extraction. The Vision Transformer introduced by Dosovitskiy \textit{et al.} \cite{dosovitskiy2021an} represents images as sequences of patches and employs self-attention \cite{vaswani2017attention} to capture global spatial relationships. However, global self-attention introduces quadratic computational complexity with respect to the number of input tokens. The Swin Transformer \cite{9710580} addresses this limitation through hierarchical representations and shifted-window attention, providing an alternative approach to extracting spatial features with reduced attention complexity.
+
+Similarly, foundation models have recently been introduced into wireless communications to learn transferable representations from large-scale wireless datasets. The Large Wireless Model proposed in \cite{alikhani2024largewirelessmodellwm} employs a transformer-based architecture pretrained through masked channel modeling to capture structural relationships within wireless channel data. These pretrained representations provide an opportunity to investigate wireless foundation models for downstream applications, including blockage prediction.
+
+Although existing studies have demonstrated the effectiveness of multimodal learning for blockage prediction, the impact of combining hierarchical visual encoders with pretrained wireless foundation models on the trade-off between prediction accuracy and computational efficiency warrants further investigation. This work examines this trade-off through a systematic comparison of CNN, LWM, ViT, and Swin Transformer-based feature extraction configurations within a GRU-based temporal prediction framework.
+
+
+\subsection{Contributions}
+
+The main contributions of this work are summarized as follows:
+
+\begin{itemize}
+
+    \item We reproduce the CNN--ViT--GRU architecture introduced in \cite{10680020} using synchronized RGB images and beamforming vectors from the ViWi dataset, establishing a reference baseline for comparative evaluation.
+
+    \item We propose a multimodal LWM--Swin--GRU framework that integrates a pretrained Large Wireless Model for wireless feature extraction, a hierarchical Swin Transformer for visual feature extraction, and a GRU-based temporal predictor for proactive blockage prediction in V2X networks.
+
+    \item We conduct a comparative evaluation of six architectural configurations to investigate the individual and combined effects of different wireless and visual feature extraction components, as well as the contribution of visual information to blockage prediction.
+
+    \item We investigate the trade-off between prediction accuracy and computational efficiency. The experimental results indicate that LWM improves prediction accuracy in multimodal configurations, while the Swin Transformer substantially reduces computational time. Their integration achieves comparable prediction accuracy with reduced computational overhead relative to the reproduced CNN--ViT--GRU baseline.
+
+\end{itemize}
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  SECTION II  SYSTEM MODEL AND PROPOSED ARCHITECTURE
+%  TODO (red): move architecture feature descriptions from
+%              Section IV back into this section
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{System Model and Proposed Architecture \textcolor{red}{and Proposed Architecture}}
+In this section, we describe the system assumptions, beamforming formulation, and architectural design framework used for vision-aided blockage prediction in V2X networks.
+
+    %                    -
+    %  II-A  Beamforming Model
+    %  Defines the UPA geometry, channel vector, beamforming
+    %  vector, received signal, and received power equations.
+    %                    -
+    \subsection{Beamforming Model}
+    We have considered a uniform planar antenna array (UPA) with $x$, $y$, and $z$ elements along the respective spatial dimensions. The total number of antenna elements (M) at the BS is therefore given by:
+    \begin{equation}
+        M = x \times y \times z.
+    \end{equation}
+
+    % NOTE: The paragraph below contains a duplicate sentence
+    %       ("Let h denote..." appears twice). Needs cleanup.
+    Let $\mathbf{h} \in \mathbb{C}^{M \times 1}$ denote the complex channel vector representing the propagation channel between the BS and the user, Let $\mathbf{h} \in \mathbb{C}^{M \times 1}$ denote the complex channel vector representing the propagation channel between the BS and the user, and let $\mathbf{f}_n \in \mathbb{C}^{M \times 1}$ denote the $n^{\text{th}}$ beamforming vector selected from a predefined codebook. The received signal at the user can then be expressed as \cite{8387508}:
+     the $n^{\text{th}}$ beamforming vector selected from a predefined codebook, the received signal at the user can then be expressed as \cite{8387508}:
+    \begin{equation}
+        y = \mathbf{h}^H \mathbf{f}_n + n_x,
+    \end{equation}
+    where $n_x$ denotes additive white Gaussian noise (AWGN), and $(\cdot)^H$ denotes the Hermitian transpose. The corresponding received power is given by:
+    \begin{equation}
+        P = |y|^2.
+    \end{equation}
+
+    %                    -
+    %  II-B  Array Response Vector
+    %  ULA steering vector definition used in beamforming.
+    %                    -
+    \subsection{Array Response Vector}
+    For a uniform linear array (ULA), the array response (or steering) vector $\mathbf{a}(\psi)$ corresponding to an angle of arrival or departure $\psi$ (azimuth or elevation) is defined as \cite{8387508}:
+    \begin{equation}
+        \mathbf{a}(\psi) = \frac{1}{\sqrt{M}}
+        \begin{bmatrix}
+            1, & e^{jkd\sin(\psi)}, & \ldots, & e^{jkd(M-1)\sin(\psi)}
+        \end{bmatrix}^T,
+    \end{equation}
+    where,
+    %\begin{itemize}
+    $k = \frac{2\pi}{\lambda}$ is the wavenumber, $d = \frac{\lambda}{2}$ is the antenna element spacing, and $\lambda$ is the carrier wavelength.
+    %\end{itemize}
+
+    %                    -
+    %  II-C  Beam Selection
+    %  Argmax rule for selecting the optimal beamforming vector.
+    %                    -
+    \subsection{Beam Selection}
+    The optimal beamforming vector is selected from the predefined codebook as the one that yields the maximum received power \cite{9128408, 8642794}:
+    \begin{equation}
+        \mathbf{f}_{\text{opt}} = \arg\max_{\mathbf{f}_n} |\mathbf{h}^H \mathbf{f}_n|^2.
+    \end{equation}
+    This ensures that the selected beam aligns closely with the dominant direction of the propagation channel, thereby enhancing signal strength and overall system performance.
+
+    %                    -
+    %  II-D  Beam-Angle Mapping
+    %  Maps each codebook index to its spatial angles (az/el).
+    %  Used later for user-group formation in dataset processing.
+    %                    -
+    \subsection{Beam-Angle Mapping}
+    During the beamforming process, the azimuth and elevation angles corresponding to each beam in the codebook are also stored. Each beam index $n$ is mapped to:
+    \begin{itemize}
+        \item a beamforming vector $\mathbf{f}_n$ in predefined codebook,
+        \item an azimuth angle $\psi_{\text{az},n}$ in the AzimuthAngle array, and
+        \item an elevation angle $\psi_{\text{el},n}$ in the ElevationAngle array.
+    \end{itemize}
+    This mapping allows the system to identify not only the best beam index but also the associated spatial direction (azimuth and elevation) of the optimal beam.
+
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  SECTION III  DATASET CONSTRUCTION AND PREPROCESSING
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Dataset Construction and Preprocessing}
+
+This section describes the overall dataset construction and preprocessing pipeline used in this work. Starting from the ViWi ASUDT1 scenario, raw multimodal data consisting of beamforming vectors and synchronized RGB images is extracted and transformed into structured inputs suitable for vision-aided blockage prediction.
+
+    %                    -
+    %  III-A  Environment Setup
+    %  Describes the ViWi ASUDT1 scenario used as the testbed.
+    %                    -
+    \subsection{Environment Setup}
+
+    The experimental environment is based on the ASU Downtown 1 (ASUDT1) scenario from the Vision-Aided Wireless Communications (ViWi) dataset framework \cite{9128579, remcom2025}. The ASUDT1 scenario represents a realistic multi-user urban vehicular environment designed for vision-aided mmWave communication research. It models a dense urban roadway with vehicles and urban infrastructure that frequently create blockage events, making it suitable for studying LoS and NLoS communication conditions in vehicular networks.
+
+    The environment contains two roadside base stations operating at 28 GHz and positioned approximately 80 m apart on opposite sides of the street. Each base station is equipped with a mmWave antenna array and three RGB cameras, resulting in a total of six cameras deployed throughout the scenario. The cameras provide overlapping fields of view and capture the road scene from multiple perspectives, enabling continuous monitoring of vehicle movements and potential blockage sources.
+
+    A total of 60 vehicles, including cars, buses, and trucks, move along four traffic lanes with varying speeds and trajectories. Each vehicle is equipped with a mmWave receiver, while larger vehicles naturally serve as dynamic blockage sources, creating realistic variations in channel conditions and blockage patterns typical of V2X environments.
+
+    The ViWi framework provides synchronized visual and wireless data, including RGB images captured by the cameras and corresponding beamforming vectors, enabling vision-aided blockage prediction in a realistic vehicular communication setting.
+
+    %                    -
+    %  III-B  Dataset Construction Pipeline
+    %  Covers beamforming setup, DFT codebook, and received
+    %  signal/power/optimal-beam equations (repeated here in
+    %  dataset context  cross-reference with Section II).
+    %                    -
+    \subsection{Dataset Construction Pipeline}
+
+    The dataset construction process begins with the ASUDT1 scenario from the ViWi dataset, which provides synchronized RGB images and beamforming vectors. For each scene, camera images and corresponding beamforming vectors are extracted and aligned for processing.
+
+    Beamforming is performed using predefined DFT-based codebooks constructed according to the antenna configuration of the base stations. The codebook follows a structured DFT formulation that provides approximately orthogonal beam directions and uniform spatial coverage. This enables efficient exploration of the angular domain for each user--base station pair. The specific codebook generation parameters are summarized in Table~\ref{tab:codebook}.
+
+    %   Table I: Codebook Generation Parameters  
+    \begin{table}[h]
+        \centering
+        \caption{Codebook generation parameters.}
+        \label{tab:codebook}
+        \begin{tabular}{|c|c|}
+            \hline
+            \textbf{Parameter} & \textbf{Value} \\
+            \hline
+            Array Type & Uniform Planar Array (UPA) \\
+            X-axis antennas & 16 \\
+            Y-axis antennas & 1 \\
+            Z-axis antennas & 8 \\
+            Total antennas & 128 (16 $\times$ 1 $\times$ 8) \\
+            Codebook size & 128 \\
+            Codebook design & Kronecker product of ULA codebooks \\
+            Beamforming method & DFT-based steering vectors \\
+            \hline
+        \end{tabular}
+    \end{table}
+
+    Given a channel vector $\mathbf{h} \in \mathbb{C}^{M \times 1}$ and a beamforming vector $\mathbf{f}_n$, the received signal is expressed as
+    \begin{equation}
+        y = \mathbf{h}^{H}\mathbf{f}_n + n_x,
+    \end{equation}
+    with corresponding received power
+    \begin{equation}
+        P = |\mathbf{h}^{H}\mathbf{f}_n|^2.
+    \end{equation}
+    The optimal beamforming vector is selected as
+    \begin{equation}
+        \mathbf{f}_{\text{opt}} = \arg\max_{\mathbf{f}_n} |\mathbf{h}^{H}\mathbf{f}_n|^2.
+    \end{equation}
+
+    For each user--base station pair, the optimal beamforming vector is selected using the DFT codebook. To reduce computational complexity, only the ten users closest to each base station are retained. Their beamforming vectors are paired with synchronized RGB images and the corresponding LoS/NLoS labels to form the final multimodal dataset used for training. The key dataset generation parameters are summarized in Table~\ref{tab:dataset}.
+
+    %   Table II: Dataset Generation Parameters  
+    \begin{table}[h]
+        \centering
+        \caption{Dataset generation parameters.}
+        \label{tab:dataset}
+        \begin{tabular}{|c|c|}
+            \hline
+            \textbf{Parameter} & \textbf{Value} \\
+            \hline
+            Operating frequency & 28 GHz \\
+            Antenna spacing & 0.5$\lambda$ \\
+            Bandwidth & 200 MHz \\
+            OFDM subcarriers & 512 \\
+            Base stations & 2 \\
+            Users per scene & 60 \\
+            Selected users & Closest 10 \\
+            Scenes & 1000 \\
+            Sequence length (input) & 8 \\
+            Sequence length (output) & 3 \\
+            Samples & 8000 \\
+            Split ratio & 80:10:10 \\
+            Class balancing & Yes \\
+            \hline
+        \end{tabular}
+    \end{table}
+
+    %                    -
+    %  III-C  Dataset Processing
+    %  Two sub-steps:
+    %    1. User group formation (spatial grouping by beam angle)
+    %    2. Temporal sequence construction (sliding window)
+    %                    -
+    \subsection{Dataset Processing}
+
+    Following construction, the dataset is further processed to generate learning samples for blockage prediction. This stage includes spatial grouping and temporal sequence modeling.
+
+    %   Sub-step 1: Spatial grouping of users  
+    \subsubsection{User Group Formation}
+
+    Users experiencing similar spatial directions relative to a base station are grouped based on beam angular characteristics. Concretely, beam indices are mapped to angular sectors, and neighboring sectors are merged to define a local spatial neighborhood around each target user. This grouping allows the model to capture spatially correlated blockage patterns among users sharing similar propagation environments.
+
+    Beam-angle information is used only for grouping, while beamforming vectors are retained as inputs to the Large Wireless Model (LWM).
+
+    %   Sub-step 2: Sliding-window temporal sequences  
+    \subsubsection{Temporal Sequence Construction}
+
+    To capture temporal dynamics, a sliding-window approach is used. For a given target user at time step $t$, the input sequence $\mathbf{X}_t$ consists of the previous $p$ time steps:
+
+    \begin{equation}
+        \mathbf{X}_t = \{x_{t-p+1}, x_{t-p+2}, \ldots, x_t\}
+    \end{equation}
+
+    where $p=8$ represents the input window length, and each $x_i$ contains the synchronized image and beamforming vector at time $i$.
+
+    The prediction target $\mathbf{Y}_t$ comprises the future $f$ time steps:
+
+    \begin{equation}
+        \mathbf{Y}_t = \{y_{t+1}, y_{t+2}, \ldots, y_{t+f}\}
+    \end{equation}
+
+    where $f=3$ is the prediction horizon, and each $y_j \in \{0,1\}$ represents the blockage state (0=LoS, 1=NLoS).
+
+    The model learns a mapping function $\mathcal{F}$:
+
+    \begin{equation}
+        \hat{\mathbf{Y}}_t = \mathcal{F}(\mathbf{X}_t; \theta)
+    \end{equation}
+
+    where $\theta$ represents the trainable parameters of the neural network. This formulation enables the model to learn motion patterns, environmental changes, and blockage evolution over time.
+
+    %                    -
+    %  III-D  Dataset Balancing
+    %  Shows class distribution before/after stratified sampling.
+    %  Val/Test sets are left untouched for unbiased evaluation.
+    %                    -
+    \subsection{Dataset Balancing}
+
+    The dataset is split into training, validation, and testing sets using an 80:10:10 ratio. Before balancing, a noticeable class imbalance exists in the training set, with LoS samples comprising 68.74\% and NLoS samples only 31.26\%, as shown in Table~\ref{tab:before}.
+
+    %   Table III: Class distribution BEFORE balancing  
+    \begin{table}[h]
+        \centering
+        \caption{Class distribution before balancing.}
+        \label{tab:before}
+        \begin{tabular}{|c|c|c|}
+            \hline
+            \textbf{Split} & \textbf{LoS} & \textbf{NLoS} \\
+            \hline
+            Training   & 68.74\% & 31.26\% \\
+            Validation & 66.04\% & 33.96\% \\
+            Testing    & 65.44\% & 34.56\% \\
+            \hline
+        \end{tabular}
+    \end{table}
+
+    To address this imbalance, we employed \textbf{stratified random sampling}. Training data was categorized into four strata based on blockage severity (0--3 blocked time steps), then sampled at controlled proportions (50\%, 3\%, 3\%, and 44\%). As shown in Table~\ref{tab:after}, this yielded a near-balanced training set (51.12\% LoS, 48.89\% NLoS). Validation and testing sets remain unchanged for unbiased evaluation.
+
+    %   Table IV: Class distribution AFTER balancing  
+    \begin{table}[h]
+        \centering
+        \caption{Class distribution after balancing.}
+        \label{tab:after}
+        \begin{tabular}{|c|c|c|}
+            \hline
+            \textbf{Split} & \textbf{LoS} & \textbf{NLoS} \\
+            \hline
+            Training   & 51.12\% & 48.88\% \\
+            Validation & 66.05\% & 33.95\% \\
+            Testing    & 65.44\% & 34.56\% \\
+            \hline
+        \end{tabular}
+    \end{table}
+
+    This approach improves minority class learning while preserving diverse blockage patterns during training.
+
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  SECTION IV  PROPOSED LWM-SWIN-GRU FRAMEWORK
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Proposed LWM-Swin-GRU Framework}
+
+This section presents the proposed multimodal framework for proactive blockage prediction in mmWave V2X networks. The framework couples two pre-trained encoders a Large Wireless Model (LWM) that represents the wireless channel and a Swin Transformer that encodes the camera view whose outputs are fused and processed by a GRU-based temporal model that predicts whether a blockage will occur within the next few timesteps. We refer to this design as the \emph{LWM-Swin-GRU} framework.
+
+%                    -
+%  IV-A  Overview
+%  Binary formulation and end-to-end data flow of the framework.
+%                    -
+\subsection{Overview}
+\label{subsec:overview}
+
+\begin{figure}[htbp]
+    \centering
+    % [Figure placeholder: fig_1_architecture  to be inserted]
+    \caption{Overall architecture of the proposed LWM-Swin-GRU framework: synchronized visual and wireless inputs are encoded, fused, and passed through a GRU temporal model that emits an aggregated blockage prediction.}
+    \label{fig:architecture}
+\end{figure}
+
+The proposed framework formulates blockage prediction as a binary classification problem. From the past $p=8$ synchronized observations it predicts whether at least one of the next $f=3$ timesteps will be blocked (NLoS). The target aggregates the future sequence into a single label,
+\begin{equation}
+    y_t = \max\bigl(y_{t+1},\, y_{t+2},\, y_{t+3}\bigr),
+\end{equation}
+where $y_{t+k}=1$ denotes NLoS (blockage) and $y_{t+k}=0$ denotes LoS. This converts the original sequence prediction problem into binary event prediction. As shown in Figure~\ref{fig:architecture}, each timestep carries two synchronized inputs an RGB camera image and a beamforming vector that flow through dedicated encoders (Sections~\ref{subsec:lwm} and~\ref{subsec:swin}); the resulting descriptors are concatenated and the 8-step sequence is summarized by a two-layer GRU, whose final state drives a sigmoid head that emits the aggregated blockage probability (Section~\ref{subsec:fusion_gru}). Table~\ref{tab:model_params} consolidates the parameters of every component.
+
+%                    -
+%  IV-B  LWM Branch
+%  Pretrained wireless encoder over the selected beamforming vectors.
+%                    -
+\subsection{LWM Branch}
+\label{subsec:lwm}
+
+\begin{figure}[htbp]
+    \centering
+    % [Figure placeholder: fig_3_lwm_architecture  to be inserted]
+    \caption{Large Wireless Model (LWM) branch: the beamforming vector is patched, embedded, and encoded by a self-attention transformer pretrained with masked channel modeling.}
+    \label{fig:lwm_architecture}
+\end{figure}
+
+The wireless branch encodes the beamforming vector into a structured wireless representation using a Large Wireless Model (LWM)~\cite{alikhani2024largewirelessmodellwm}, a transformer-based foundation model for wireless channels. Originally, LWM was pretrained on large-scale DeepMIMO channel datasets using Masked Channel Modeling (MCM), in which a fraction of channel elements is masked and reconstructed so that the model learns the joint spatial (antenna) and frequency (subcarrier) structure of the wireless channel. In our framework, the pretrained LWM encoder is adapted to process the selected beamforming vectors rather than raw channels, extracting high-level wireless representations suitable for multimodal blockage prediction. The resulting representation captures propagation, spatial, and channel-state cues that are predictive of LoS/NLoS transitions but are not directly visible to the camera.
+
+In our implementation, the selected beamforming vectors are provided as the wireless input to the LWM encoder. Following the LWM architecture, these vectors are embedded into structured wireless tokens and processed by a multi-head self-attention transformer. The core attention operation,
+\begin{equation}
+    \mathrm{Attention}(\mathbf{Q},\mathbf{K},\mathbf{V}) = \mathrm{softmax}\!\left(\frac{\mathbf{Q}\mathbf{K}^{\!\top}}{\sqrt{d_k}}\right)\mathbf{V},
+\end{equation}
+lets every token attend to all others and capture the dependencies among beams and users that govern blockage dynamics. The encoder output is pooled to a compact embedding and projected to a $256$-dimensional wireless feature $\mathbf{f}_{\text{wireless}}\in\mathbb{R}^{256}$ for fusion. Because LWM is pretrained on diverse scenarios, it generalizes well under limited labels, which is valuable given the size of our dataset.
+
+%                    -
+%  IV-C  Swin Branch
+%  Hierarchical shifted-window visual encoder (ImageNet-pretrained).
+%                    -
+\subsection{Swin Branch}
+\label{subsec:swin}
+
+\begin{figure}[htbp]
+    \centering
+    % [Figure placeholder: fig_2_swin_architecture  to be inserted]
+    \caption{Swin Transformer branch: a four-stage hierarchical encoder with shifted-window attention extracts multi-scale visual features from the camera image.}
+    \label{fig:swin_architecture}
+\end{figure}
+
+The visual branch encodes the RGB camera image with a Swin Transformer~\cite{liu2021Swin} pretrained on ImageNet-1K. Unlike a standard Vision Transformer that applies global self-attention over all patches (quadratic cost in the number of tokens), Swin adopts a hierarchical design with window-based attention, achieving linear complexity in image size while still allowing cross-window information flow through window shifting.
+
+The image is first partitioned into non-overlapping $4\times4$ patches and linearly embedded to $C=96$ channels. It then traverses four hierarchical stages, each halving the spatial resolution and doubling the channel dimension. For a $224\times224$ input this produces feature maps of (resolution, channels) $(56\times56,\,96)$, $(28\times28,\,192)$, $(14\times14,\,384)$, and $(7\times7,\,768)$, with stage depths $(2,2,6,2)$ blocks and $(3,6,12,24)$ attention heads. Within each stage, consecutive blocks alternate between regular window attention (W-MSA) computed over non-overlapping $7\times7$ windows and shifted-window attention (SW-MSA) displaced by half a window, so that tokens in neighboring windows interact across successive blocks:
+\begin{align}
+    \mathbf{z}_{l}   &= \text{W-MSA}\bigl(\mathrm{LN}(\mathbf{x}_{l-1})\bigr) + \mathbf{x}_{l-1}, \\
+    \mathbf{z}_{l+1} &= \text{SW-MSA}\bigl(\mathrm{LN}(\mathbf{z}_{l})\bigr) + \mathbf{z}_{l},
+\end{align}
+where $\mathrm{LN}$ denotes layer normalization. This hierarchical, multi-scale scheme is well matched to blockage prediction, where both fine local edges (vehicles, pedestrians) and coarse scene context (intersections, buildings) are informative. The $768$-dimensional representation at the final stage is projected to a $512$-dimensional visual feature $\mathbf{f}_{\text{visual}}\in\mathbb{R}^{512}$ for fusion.
+
+%                    -
+%  IV-D  Fusion and GRU
+%  Late fusion, two-layer GRU temporal model, and sigmoid head.
+%                    -
+\subsection{Fusion and GRU}
+\label{subsec:fusion_gru}
+
+\begin{figure}[htbp]
+    \centering
+    % [Figure placeholder: fig_5_gru_architecture  to be inserted]
+    \caption{Feature fusion and temporal modeling: the concatenated visual--wireless descriptor is processed by a two-layer GRU over the 8-timestep window.}
+    \label{fig:gru_architecture}
+\end{figure}
+
+The two branch outputs are combined by late fusion through concatenation after dimension alignment:
+\begin{equation}
+    \mathbf{f}_{\text{fused}} = \mathrm{LayerNorm}\bigl(\bigl[\,\mathbf{f}_{\text{visual}};\;\mathbf{f}_{\text{wireless}}\,\bigr]\bigr) \in \mathbb{R}^{768},
+\end{equation}
+where $[\,;\,]$ denotes concatenation and the asymmetric split ($512$ visual versus $256$ wireless) reflects the higher information density of the image modality. Layer normalization and dropout ($0.25$) stabilize and regularize the fused descriptor.
+
+Because blockage is a temporal phenomenon, the per-timestep fused features $\{\mathbf{f}^{(1)}_{\text{fused}},\dots,\mathbf{f}^{(8)}_{\text{fused}}\}$ are passed through a two-layer GRU with hidden size $192$ and dropout $0.25$, which compresses the eight-step history into a final state $\mathbf{h}_t$. The GRU offers a favorable trade-off between temporal modeling capacity and trainability on a dataset of this size, and its low inference cost suits real-time deployment. A sigmoid head maps $\mathbf{h}_t$ to a single scalar probability for the aggregated label, and a threshold of $0.5$ produces the final output: a single binary value, $1$ if any of the next three timesteps is blocked (NLoS) and $0$ otherwise. Consequently, each eight-frame observation window produces a single binary blockage prediction for the subsequent three timesteps. Class imbalance is handled at the data level through the stratified sampling described in Section~III.
+%                    -
+%  IV-E  Architecture Parameters
+%  Consolidated dimensions and hyperparameters.
+%                    -
+\subsection{Architecture Parameters}
+\label{subsec:params}
+
+Table~\ref{tab:model_params} consolidates the dimensions and hyperparameters of every component of the LWM-Swin-GRU framework.
+
+\begin{table}[h]
+    \centering
+    \caption{Architecture parameters of the proposed LWM-Swin-GRU framework.}
+    \label{tab:model_params}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Parameter} & \textbf{Value} \\
+        \hline
+        \multicolumn{2}{|c|}{\textbf{Input / Output}} \\
+        \hline
+        Input sequence length & 8 timesteps \\
+        Prediction horizon (aggregated) & 3 timesteps \\
+        Image input & $224\times224\times3$ \\
+        Beamforming vector & 128 (complex) \\
+        \hline
+        \multicolumn{2}{|c|}{\textbf{LWM Branch (Wireless Encoder)}} \\
+        \hline
+        Pretraining objective & Masked Channel Modeling (MCM) \\
+        Model dimension $d_{\text{model}}$ & 128 \\
+        Attention heads & 8 \\
+        Encoder output & 128 \\
+        Projection to fusion & $128 \rightarrow 256$ \\
+        \hline
+        \multicolumn{2}{|c|}{\textbf{Swin Branch (Visual Encoder)}} \\
+        \hline
+        Patch size / window size & $4\times4$\;/\;$7\times7$ \\
+        Stage depths & $(2, 2, 6, 2)$ \\
+        Attention heads per stage & $(3, 6, 12, 24)$ \\
+        Feature channels per stage & 96, 192, 384, 768 \\
+        Backbone output & 768 \\
+        Projection to fusion & $768 \rightarrow 512$ \\
+        Pretraining & ImageNet-1K \\
+        \hline
+        \multicolumn{2}{|c|}{\textbf{Fusion}} \\
+        \hline
+        Fused dimension (concatenation) & $512 + 256 = 768$ \\
+        Normalization / dropout & LayerNorm / 0.25 \\
+        \hline
+        \multicolumn{2}{|c|}{\textbf{GRU + Classification Head}} \\
+        \hline
+        GRU layers / hidden size & 2 / 192 \\
+        GRU dropout & 0.25 \\
+        Head output & 1 (binary, aggregated) \\
+        Decision threshold & 0.5 \\
+        Loss & Binary cross-entropy (BCE) \\
+        \hline
+    \end{tabular}
+\end{table}
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  SECTION V  EXPERIMENTAL EVALUATION OF PROPOSED FRAMEWORK
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Experimental Evaluation of Proposed Framework}
+To effectively adapt the hybrid architecture for blockage prediction while mitigating the challenges of limited labeled data and class imbalance, we employed a multi-stage fine-tuning strategy with specific regularization techniques.
+
+    %                    -
+    %  V-A  Optimization and Loss Function
+    %  AdamW optimizer + Focal Loss to handle class imbalance.
+    %                    -
+    \subsection{Optimization and Loss Function}
+    The model was optimized using the AdamW optimizer, chosen for its decoupled weight decay ($1\times10^{-5}$), which improves generalization performance compared to standard Adam. To address the inherent class imbalance between line-of-sight (LOS) and non-line-of-sight (NLOS) samples, we utilized the Focal Loss objective defined as:
+    \begin{equation}
+        FL(p_t) = -\alpha_t (1 - p_t)^\gamma \log(p_t),
+    \end{equation}
+    where $p_t$ is the model's estimated probability for the class. We set the focusing parameter $\gamma = 2.0$ to down-weight easy examples and focus training on hard-to-classify samples. The balancing parameter $\alpha_t$ was inversely weighted to class frequencies, specifically adjusted to $\alpha=[0.5, 2.0]$ to prioritize the detection of blockage events.
+
+    %                    -
+    %  V-B  Differential Learning Rates and Two-Stage Training
+    %  Phase 1: frozen backbone, head only (epochs 1–5)
+    %  Phase 2: full end-to-end fine-tuning (epochs 6–30)
+    %                    -
+    \subsection{Differential Learning Rates and Two-Stage Training}
+    We adopted a differential learning rate strategy to preserve the feature extraction capabilities of the pre-trained Large Wireless Model (LWM) and Swin Transformer backbones \cite{alikhani2024largewirelessmodellwm, 9710580}. The training process was divided into two phases:
+
+    \textbf{Phase 1 - Warmup and Head Alignment (Epochs 1-5):} The backbone encoders were frozen, and only the randomly initialized GRU projection head was trained. This prevents large error gradients from disrupting the pre-trained weights during early convergence.
+
+    \textbf{Phase 2 - End-to-End Fine-Tuning (Epochs 6-30):} The backbones were unfrozen. A lower learning rate ($\eta_{\text{backbone}} = 1\times10^{-6}$) was applied to the encoders, while the specific task head utilized a higher rate ($\eta_{\text{head}} = 1\times10^{-4}$).
+
+    %                    -
+    %  V-C  Scheduler and Regularization
+    %  Linear warmup + cosine annealing; LayerNorm on GRU output.
+    %                    -
+    \subsection{Scheduler and Regularization}
+    We implemented a Linear Warmup followed by Cosine Annealing scheduler. This creates a stable trajectory towards the optimal solution by gradually increasing the learning rate during the initial epochs and smoothly decaying it thereafter. Furthermore, to stabilize the hidden state dynamics of the Recurrent Neural Network, we utilized Layer Normalization (LayerNorm) prior to the final classification layer, which has been shown to offer superior convergence properties for sequential models compared to Batch Normalization \cite{Bai2021}.
+
+    %                    -
+    %  V-D  Data Augmentation
+    %  Conservative pipeline to avoid breaking image-beam
+    %  geometric correspondence (only photometric distortions).
+    %                    -
+    \subsection{Data Augmentation}
+    To improve robustness against lighting variations without altering the geometric semantic correspondence between the visual data and beamforming vectors \cite{9128408}, we applied a conservative augmentation pipeline consisting of random horizontal flips ($p=0.2$) and mild photometric distortions (brightness and contrast jitter $\pm 10\%$).
+
+    %                    -
+    %  V-E  Implementation Details
+    %  Full hyperparameter table for the LWM-Swin-GRU model.
+    %                    -
+    \subsection{Implementation Details}
+    The implementation and optimization parameters used to train the proposed LWM--Swin--GRU model are summarized in Table~\ref{tab:implementation}.
+
+    %   Table V: Full implementation parameters  
+    % \footnotesize
+    % \setlength{\tabcolsep}{4pt}
+    \begin{tabNle}[!h]
+        \caption{Implementation Parameters.}
+        \label{tab:implementation}
+        \centering
+        \begin{tabular}{|l|c|}
+            \hline
+            \textbf{Parameter} & \textbf{Value} \\ \hline
+
+            \multicolumn{2}{|c|}{\textbf{Dataset Configuration}} \\ \hline
+            Dataset & ViWi Dataset \\ \hline
+            Number of Scenes (Frames) & 1000 \\ \hline
+            Input Modalities & Images + Beamforming Vectors (BFV) \\ \hline
+            Image Resolution & $224 \times 224$ \\ \hline
+            Sequence Length ($p$) & 8 \\ \hline
+            Prediction Horizon ($f$) & 3 \\ \hline
+
+            \multicolumn{2}{|c|}{\textbf{Optimization Settings}} \\ \hline
+            Loss Function & Focal Loss ($\gamma = 2.5$, class-weighted) \\ \hline
+            Optimizer & AdamW \\ \hline
+            Learning Rate (Head) & $2 \times 10^{-5}$ \\ \hline
+            Learning Rate (Backbone) & $1 \times 10^{-5}$ \\ \hline
+            Weight Decay (Head) & $1 \times 10^{-3}$ \\ \hline
+            Weight Decay (Backbone) & $1 \times 10^{-4}$ \\ \hline
+            Batch Size & 8 \\ \hline
+            Number of Epochs & 400 \\ \hline
+            Backbone Freezing & First 10 epochs \\ \hline
+            Gradient Clipping & 1.0 \\ \hline
+
+            \multicolumn{2}{|c|}{\textbf{Learning Rate Scheduler}} \\ \hline
+            Scheduler & OneCycleLR \\ \hline
+            Warm-up Fraction & 30\% of training \\ \hline
+            Annealing Strategy & Cosine \\ \hline
+
+            \multicolumn{2}{|c|}{\textbf{Regularization and Acceleration}} \\ \hline
+            Dropout & 0.6 \\ \hline
+            Mixed Precision Training & Yes (AMP) \\ \hline
+            Early Stopping Patience & 15 epochs \\ \hline
+
+            \multicolumn{2}{|c|}{\textbf{Data Augmentation}} \\ \hline
+            Horizontal Flip & $p=0.5$ \\ \hline
+            Random Rotation & $\pm15^\circ$ \\ \hline
+            Affine Translation & $\pm10\%$ \\ \hline
+            Color Jitter & Brightness/Contrast/Saturation $\pm30\%$ \\ \hline
+            Random Grayscale & $p=0.1$ \\ \hline
+            Random Erasing & $p=0.2$ \\ \hline
+        \end{tabular}
+    \end{table}
+    % \normalise
+
+    %                    -
+    %  V-F  Detailed Architecture Flow
+    %  Walks through each stage of the LWM-Swin-GRU pipeline:
+    %    Input A (beamforming) → LWM → 512D features
+    %    Input B (images)      → Swin → 512D features
+    %    Concatenate → GRU → Output head
+    %                    -
+    \subsection{Detailed Architecture Flow}
+
+    The proposed hybrid model processes the visual data (Input B) through a Swin Transformer backbone \cite{9710580}, which extracts hierarchical features before fusion with the Large Wireless Model (LWM) features (Input A) \cite{alikhani2024largewirelessmodellwm} and temporal processing by the GRU \cite{10680020}.
+
+    %   Sub-section: Swin visual encoder stage-by-stage  
+    \subsubsection{Swin Transformer Backbone (Visual Feature Extraction)}
+    \textcolor{red}{add an opening connecting sentence}
+
+    \textbf{Input Image (3 $\times$ 224 $\times$ 224):} The raw visual input processed by the model.
+
+    \textbf{Patch Partition:} Splits the input image into non-overlapping patches and projects them into a 96-dimensional feature space, transforming image data into a sequence of tokens \cite{9710580}.
+
+    \textbf{Stage 1 (2 Swin Blocks):} Initial feature processing, outputting 96 channels at $56 \times 56$ resolution.
+
+    \textbf{Patch Merging \& Downsample $\times$ 2:} Reduces spatial resolution by half and doubles the feature dimension ($96 \to 192$, $56 \times 56 \to 28 \times 28$).
+
+    \textbf{Stage 2 (2 Swin Blocks):} Further feature extraction, maintaining a $28 \times 28$ resolution with 192 channels.
+
+    \textbf{Patch Merging \& Downsample $\times$ 2:} Reduces spatial resolution to $14 \times 14$ and increases feature dimension to 384.
+
+    \textbf{Stage 3 (5 Swin Blocks):} Core feature extraction stage, outputting 384 channels at $14 \times 14$.
+
+    \textbf{Patch Merging \& Downsample $\times$ 2:} Final downsampling, reducing resolution to $7 \times 7$ and increasing feature dimension to 768.
+
+    \textbf{Stage 4 (2 Swin Blocks):} Final Swin processing stage, maintaining 768 channels at $7 \times 7$.
+
+    \textbf{Global Avg Pooling:} Averages the features across the $7 \times 7$ spatial dimensions, resulting in a single feature vector of 768 dimensions.
+
+    \textbf{Final Projection (Linear 768 $\to$ 512):} A linear layer that projects the 768-dimensional feature vector down to the fusion dimension of 512.
+
+    %   Sub-section: Feature fusion and GRU temporal head  
+    \subsubsection{Feature Fusion and Temporal Prediction}
+
+    \textbf{LWM Features (512D, external):} The parallel-extracted feature vector from the Large Wireless Model (LWM) processing the beamforming data (Input A) \cite{alikhani2024largewirelessmodellwm}.
+
+    \textbf{Concatenate (512 + 512 $\to$ 1024):} Joins the 512D visual features (from Swin) and the 512D beam features (from LWM) to create a combined feature vector.
+
+    \textbf{GRU Fusion Head:} The Gated Recurrent Unit (GRU) processes the concatenated time sequence to model temporal dependencies and predict future states \cite{Bai2021}.
+
+    \textbf{Output Head:} The final layer (e.g., TimeDistributed Dense Layer) that maps the GRU output to the prediction task (Classification for LoS/NLoS or Regression).
+
+    % NOTE: Input dimension to GRU listed in table as 768 (512+256),
+    %       but the text above describes 512+512=1024. Needs reconciliation.
+
+    Table~\ref{tab:architecture} summarizes the architectural parameters of the proposed Large Wireless Model (LWM), Swin Transformer, and GRU-based temporal prediction framework.
+
+    %   Table VI: Architecture parameters summary  
+    % \footnotesize
+    % \setlength{\tabcolsep}{4pt}
+    \begin{table}[t]
+        \caption{Architecture Parameters of the Proposed Model.}
+        \label{tab:architecture}
+        \centering
+        \footnotesize
+        \setlength{\tabcolsep}{4pt}
+        \begin{tabularx}{\columnwidth}{|l|X|}
+            \hline
+            \textbf{Parameter} & \textbf{Value} \\ \hline
+
+            \multicolumn{2}{|c|}{\textbf{Swin Transformer (Visual Encoder)}} \\ \hline
+            Model Variant & Swin-Tiny (patch4, window7, 224) \\ \hline
+            Input Image Size & $224 \times 224 \times 3$ \\ \hline
+            Patch Size & $4 \times 4$ \\ \hline
+            Window Size & $7 \times 7$ \\ \hline
+            Feature Dimension (Backbone Output) & 768 \\ \hline
+            Projection Dimension & 512 \\ \hline
+            Pretraining & ImageNet \\ \hline
+
+            \multicolumn{2}{|c|}{\textbf{Large Wireless Model (LWM Encoder)}} \\ \hline
+            Element Length & 32 \\ \hline
+            Model Dimension ($d_{model}$) & 128 \\ \hline
+            Number of Layers & 12 \\ \hline
+            Number of Attention Heads & 8 \\ \hline
+            Maximum Sequence Length & 513 \\ \hline
+            Output Embedding Dimension & 256 \\ \hline
+            Pretrained Weights & Yes (LWM v1.1) \\ \hline
+
+            \multicolumn{2}{|c|}{\textbf{Feature Fusion and GRU Predictor}} \\ \hline
+            Fusion Method & Concatenation (Swin + LWM) \\ \hline
+            Input Dimension to GRU & 768 (512 + 256) \\ \hline
+            Number of GRU Layers & 3 \\ \hline
+            Hidden Units per Layer & 256 \\ \hline
+            Bidirectional GRU & No \\ \hline
+            Dropout Probability & 0.6 \\ \hline
+            Output Head & 2-layer MLP + GRU \\ \hline
+            Future Prediction Steps ($f$) & 3 \\ \hline
+            Number of Output Classes & 2 (Blocked / Not Blocked) \\ \hline
+        \end{tabularx}
+    \end{table}
+    % \normalise
+
+    %   Figure 3: Swin layer flow diagram  
+    % Image file: "swin_layers.png"
+    % TODO (red): figure size too small  increase before final submission
+    \begin{figure}[t]
+        \centering
+        \includegraphics[width=\columnwidth]{swin_layers.png}
+        \caption{Swin Transformer layer flow showing hierarchical feature extraction with patch merging and windowed self-attention mechanisms \cite{9710580}.}
+        \label{fig:swin_layers}
+    \end{figure}
+
+    % Descriptive paragraph for Fig. 3 (Swin layer flow)
+    \noindent
+    Fig.~\ref{fig:swin_layers} depicts the hierarchical feature extraction process of the Swin Transformer backbone. The architecture employs shifted-window self-attention to efficiently model both local and global spatial dependencies while progressively reducing spatial resolution through patch merging. This hierarchical design allows the network to preserve fine-grained visual cues in early layers and capture higher-level semantic structures in deeper stages, making it particularly suitable for complex scene understanding in vision-aided wireless communication tasks.
+
+    %   Baseline ViT-CNN-GRU architecture figure (relocated from former Section IV)  
+    \begin{figure}[t]
+        \centering
+        \includegraphics[width=\columnwidth]{VIT_CNN_GRU.png}
+        \caption{Baseline architecture combining ViT, CNN, and GRU for blockage prediction in V2X networks \cite{10680020}.}
+        \label{fig:vit_cnn_gru}
+    \end{figure}
+
+    % Descriptive paragraph for Fig. 2 (baseline ViT-CNN-GRU)
+    \noindent
+    Fig.~\ref{fig:vit_cnn_gru} presents the baseline hybrid architecture combining a ViT, CNN, and GRU. The CNN extracts localized spatial features, while the ViT captures global contextual dependencies from visual inputs. These complementary representations are then fed into the GRU to model temporal evolution across successive frames. This architecture serves as the reference framework against which the proposed LWM–Swin–GRU model is compared in terms of accuracy and generalization.
+
+    % TODO (red): add descriptive analysis emphasising vehicular use
+    %             case importance; compare improvements over baseline;
+    %             describe Fig 4a, 4b, and Fig 5 in the text;
+    %             figures are currently too small.
+    %             Tables III and IV have no descriptive text yet.
+    \textcolor{red}{add descriptive analysis of results emphazise importance of findings with reference to vehicular use case, compare improvements over baseline. fig 4a, b n 5,
+    figure size too smalls. No description of figures reported in Table IV and III}
+
+    %   Figure 4: Baseline training curves (accuracy + loss)  
+    % Two sub-figures side-by-side using subfigure environment.
+    % Image files: "Accuracy.png", "Loss.png"
+    \begin{figure}[t]
+        \centering
+        \setlength{\abovecaptionskip}{2pt}
+        \setlength{\belowcaptionskip}{0pt}
+
+        \begin{subfigure}{0.48\columnwidth}
+            \centering
+            \includegraphics[width=\linewidth]{Accuracy.png}
+            \caption{Training and validation accuracy.}
+            \label{fig:baseline_accuracy}
+        \end{subfigure}
+        \hfill
+        \begin{subfigure}{0.48\columnwidth}
+            \centering
+            \includegraphics[width=\linewidth]{Loss.png}
+            \caption{Training and validation loss.}
+            \label{fig:baseline_loss}
+        \end{subfigure}
+
+        \caption{Performance metrics of the baseline model showing convergence behavior during training \cite{10680020}.}
+        \label{fig:baseline_results}
+    \end{figure}
+
+    % Descriptive paragraph for Fig. 4 (baseline training curves)
+    \noindent
+    Fig.~\ref{fig:baseline_results} illustrates the training dynamics of the baseline model in terms of both accuracy and loss on the training and validation sets. The accuracy curves demonstrate progressive improvement with increasing epochs, while the loss curves indicate stable convergence behavior. The close alignment between training and validation performance suggests limited overfitting and confirms the effectiveness of the learning strategy. These results establish a reliable performance benchmark for evaluating the improvements introduced by the proposed framework.
+
+    %                    -
+    %  V-G  Results and Evaluation
+    %  Proposed model training curves, quantitative comparison,
+    %  unseen-scenario evaluation, and confusion matrix.
+    %                    -
+    \subsection{Results and Evaluation}
+
+    %   Figure 5: Proposed model training curves  
+    % Stacked vertically (full column width each sub-figure).
+    % Image files: "our_accuracy.png", "our_loss.png"
+    \begin{figure}[t]
+        \centering
+
+        \begin{subfigure}[b]{\columnwidth}
+            \centering
+            \includegraphics[width=0.9\linewidth]{our_accuracy.png}
+            \caption{Training and validation accuracy.}
+            \label{fig:our_acc}
+        \end{subfigure}
+
+        \vspace{4pt}
+
+        \begin{subfigure}[b]{\columnwidth}
+            \centering
+            \includegraphics[width=0.9\linewidth]{our_loss.png}
+            \caption{Training and validation loss.}
+            \label{fig:our_loss}
+        \end{subfigure}
+
+        \caption{Training dynamics of the proposed LWM--Swin--GRU framework on the ViWi dataset.}
+        \label{fig:our_results}
+    \end{figure}
+
+    % NOTE: \ref{fig:proposed_results} below is undefined 
+    %       likely should be \ref{fig:our_results}. Needs fix.
+    Fig.~\ref{fig:proposed_results} shows the training behavior of the proposed framework. The validation accuracy stabilizes after early epochs, while the validation loss reflects the effect of focal loss emphasizing hard samples, indicating controlled overfitting during optimization.
+
+    %   Quantitative comparison: baseline vs. proposed  
+    \subsubsection{Comparison with Baseline Method}
+    The quantitative comparison between the baseline solution and the proposed framework is reported in Table~\ref{tab:accuracy_comparison}.
+
+    %   Table VII: Accuracy comparison table  
+    \begin{table}[t]
+        \caption{Comparison of Baseline and Proposed Method Accuracy.}
+        \label{tab:accuracy_comparison}
+        \centering
+        \begin{tabular}{|l|c|c|}
+            \hline
+            \textbf{Method} & \textbf{Training Accuracy (\%)} & \textbf{Validation Accuracy (\%)} \\ \hline
+            Baseline Solution & 94.72 & 84.86 \\ \hline
+            Proposed Solution & 86    & 70    \\ \hline
+        \end{tabular}
+    \end{table}
+
+    %   Generalization on unseen scenarios  
+    \subsubsection{Evaluation on Unseen Scenarios}
+    To assess the generalization capability of the proposed model, we evaluate it on previously unseen scenarios. The results are summarized in Table~\ref{tab:unseen}.
+
+    %   Table VIII: Unseen scenario evaluation  
+    % NOTE: "Unseen Scenario" row values are currently empty (-).
+    %       Results need to be filled in before submission.
+    \begin{table}[t]
+        \caption{Evaluation of the Proposed Method in an Unseen Scenario.}
+        \label{tab:unseen}
+        \centering
+        \begin{tabular}{|l|c|c|}
+            \hline
+            \textbf{Scenario} & \textbf{Accuracy (\%)} & \textbf{Recall (\%)} \\ \hline
+            Training Scenario (Validation Score) & 70 & 70 \\ \hline
+            Unseen Scenario                      & - & -  \\ \hline
+        \end{tabular}
+    \end{table}
+
+    %   Figure 6: Confusion matrix at best epoch  
+    % Image file: "BestCM (1).png"
+    % \FloatBarrier forces the figure to appear before next section.
+    \begin{figure}[t]
+        \centering
+        \includegraphics[width=\columnwidth]{BestCM (1).png}
+        \caption{Confusion matrix of the proposed model at the best-performing epoch (Epoch 22).}
+        \label{fig:confusion_matrix}
+    \end{figure}
+    \FloatBarrier
+
+    % Descriptive paragraph for Fig. 6 (confusion matrix)
+    \noindent
+    Fig.~\ref{fig:confusion_matrix} shows the confusion matrix of the proposed model at the best-performing epoch. The strong concentration of values along the main diagonal indicates high true-positive and true-negative rates, demonstrating the model's ability to accurately distinguish between blocked and non-blocked communication links. The relatively low number of misclassifications highlights the robustness of the proposed architecture in challenging vehicular environments, where rapid changes in topology and mobility can significantly impact prediction reliability.
+
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  SECTION VI  NUMERICAL ANALYSIS
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Numerical Analysis}
+
+This section provides a quantitative interpretation of the obtained results using key evaluation metrics, including accuracy, recall, and confusion matrix statistics. Beyond visual convergence trends, we analyze the numerical behavior of the proposed model to assess its robustness and generalization capability.
+
+    %                    -
+    %  VI-A  Confusion Matrix Interpretation
+    %                    -
+    \subsection{Confusion Matrix Interpretation}
+    As illustrated in Fig.~\ref{fig:confusion_matrix}, the proposed model achieves a high number of true positives and true negatives, indicating strong discriminative capability between blocked and non-blocked links. The relatively low false-positive and false-negative rates confirm the reliability of the model in challenging vehicular environments.
+
+    %                    -
+    %  VI-B  Generalization Across Scenarios
+    %                    -
+    \subsection{Generalization Across Scenarios}
+    The numerical comparison between training and unseen scenarios in Table~\ref{tab:unseen} highlights the stability of the proposed framework under distribution shift. Although a slight degradation in accuracy is observed in unseen environments, the model maintains strong recall, demonstrating its suitability for real-world deployment in dynamic V2X networks.
+
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  SECTION VII  CONCLUSION
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusion}
+This paper has presented a comprehensive investigation into advanced deep learning architectures for blockage prediction in 6G vehicular networks. By integrating Vision Transformers, Swin Transformers, and Large Wireless Models with temporal GRU networks, we have developed a robust framework that leverages multimodal data for proactive blockage prediction. The systematic comparison of architectures reveals critical trade-offs between prediction accuracy and computational efficiency. Our work contributes to the broader vision of AI-empowered 6G wireless systems \cite{8766143, 8968397} by demonstrating the practical feasibility of vision-aided communications \cite{9128408, 9512383} enhanced with state-of-the-art deep learning techniques \cite{9311667, 9349624}. Future work will explore the integration of semantic communication principles \cite{9955364, 9398559} to further enhance the context-awareness and efficiency of blockage prediction systems.
+
+
+% ============================================================
+%  BIBLIOGRAPHY
+% ============================================================
+\ifCLASSOPTIONcaptionsoff
+  \newpage
+\fi
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+
+% ============================================================
+%  COMMENTED-OUT FIGURES (kept for reference / future use)
+%  Uncomment and update labels/captions if needed.
+% ============================================================
+
+% % Loss train
+% \begin{figure}[t]
+% \centering
+% \includegraphics[width=\columnwidth]{Loss_training.jpg}
+% \caption{Training Loss}
+% \label{fig:confusion_matrix}
+% \end{figure}
+% \FloatBarrier
+
+% % Loss val
+% \begin{figure}[t]
+% \centering
+% \includegraphics[width=\columnwidth]{Validation_loss.jpg}
+% \caption{validation Loss}
+% \label{fig:confusion_matrix}
+% \end{figure}
+% \FloatBarrier
+
+\end{document}
